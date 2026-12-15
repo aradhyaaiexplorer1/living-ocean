@@ -14,6 +14,7 @@ export class Input {
     this.wheel = 0;
     this.pointer = { x: 0, y: 0, inside: false };
     this.clicks = []; // {x, y}
+    this.probeAt = 0;
     this.dragging = false;
     this._btn = false; this._moved = 0; this._sx = 0; this._sy = 0;
     this.enabled = true;
@@ -73,6 +74,8 @@ export class Input {
       if (!this.down.has(code)) {
         for (const [action, c] of Object.entries(this.settings.keys)) if (c === code) this.pressed.add(action);
         this.anyKeyAt = performance.now();
+        // For measuring response: the first fresh key press since the last drawn frame.
+        if (this.probeAt === 0) this.probeAt = e.timeStamp > 0 ? e.timeStamp : performance.now();
       }
       this.down.add(code);
       this.lastInputAt = performance.now();

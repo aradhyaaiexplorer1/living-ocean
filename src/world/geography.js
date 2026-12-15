@@ -22,13 +22,13 @@ export function zoneAt(depth) {
 
 // Named places. `pos` is where a visitor arrives; `look` is a yaw/pitch hint (radians).
 export const SITES = [
-  { id: 'forest', name: 'Tidewrack Forest', zone: 'sunlight', note: 'kelp forest', pos: [-38, -10.5, 14], yaw: -1.05, pitch: 0.62 },
-  { id: 'stair', name: 'The Stair', zone: 'sunlight', note: 'reef slope', pos: [300, -62, -20], yaw: -1.57, pitch: -0.1 },
+  { id: 'forest', name: 'Tidewrack Forest', zone: 'sunlight', note: 'kelp forest', pos: [-38, -10.5, 14], yaw: -2.2, pitch: 0.8 },
+  { id: 'stair', name: 'The Stair', zone: 'sunlight', note: 'reef slope', pos: [300, -70.4, -20], yaw: -0.7, pitch: -0.08 },
   { id: 'reach', name: 'Lantern Reach', zone: 'twilight', note: 'open water', pos: [1105, -655, 34], yaw: -1.2, pitch: 0.25 },
   { id: 'quiet', name: 'The Quiet', zone: 'midnight', note: 'open water', pos: [1960, -1262, -8], yaw: -1.57, pitch: 0.0 },
-  { id: 'ossuary', name: 'Ossuary Plain', zone: 'abyss', note: 'whale fall', pos: [3372, -4142.2, 66], yaw: -1.45, pitch: -0.16 },
-  { id: 'lip', name: 'Hollow Lip', zone: 'hadal', note: 'trench edge', pos: [5350, -6003, 10], yaw: -1.57, pitch: -0.2 },
-  { id: 'deep', name: "Sounding's End", zone: 'hadal', note: 'deepest point', pos: [6396, -10912, 6], yaw: -1.2, pitch: -0.12 },
+  { id: 'ossuary', name: 'Ossuary Plain', zone: 'abyss', note: 'whale fall', pos: [3381, -4148.4, 62], yaw: -1.465, pitch: -0.14 },
+  { id: 'lip', name: 'Hollow Lip', zone: 'hadal', note: 'trench edge', pos: [5370.5, -5988.6, 10], yaw: -1.57, pitch: -0.3 },
+  { id: 'deep', name: "Sounding's End", zone: 'hadal', note: 'deepest point', pos: [6396, -10918.2, 6], yaw: -1.2, pitch: -0.12 },
 ];
 
 export const WHALE_FALL = { x: 3400, z: 60 };
@@ -38,7 +38,7 @@ export const BOUNDS = { minX: -330, maxX: 8100, minZ: -1400, maxZ: 1400 };
 // Seafloor depth profile along x (depth in metres, positive down).
 const PROFILE = [
   [-460, 3], [-330, 11], [-200, 18], [-60, 21], [90, 24], [170, 30], [330, 96], [520, 212],
-  [900, 1120], [1500, 2720], [2100, 3700], [2500, 4080], [3400, 4150], [4600, 4640],
+  [900, 1120], [1500, 2720], [2100, 3700], [2500, 4080], [3150, 4144], [3400, 4150], [3650, 4158], [4600, 4640],
   [5100, 5500], [5400, 6200], [5700, 7850], [6100, 10080], [6400, 10920], [6700, 10020],
   [7100, 8050], [7600, 6950], [8400, 6700],
 ];
@@ -73,8 +73,32 @@ function character(x) {
   return { shelf, stair, wall, plain, trench };
 }
 
-/** Seafloor height (y, negative) at a horizontal position. */
+// The seabed is drawn as flat triangles between samples taken every GROUND_CELL metres.
+// floorY returns that drawn surface, so the camera, the animals and the picture always agree
+// about where the ground is, even on fractured trench walls the grid cannot fully resolve.
+export const GROUND_CELL = 3;
+const GC_SIZE = 8192;
+const gcKeyI = new Int32Array(GC_SIZE).fill(0x7fffffff), gcKeyJ = new Int32Array(GC_SIZE), gcVal = new Float64Array(GC_SIZE);
+function gridHeight(i, j) {
+  const h = ((Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0) & (GC_SIZE - 1);
+  if (gcKeyI[h] === i && gcKeyJ[h] === j) return gcVal[h];
+  const v = floorRaw(i * GROUND_CELL, j * GROUND_CELL);
+  gcKeyI[h] = i; gcKeyJ[h] = j; gcVal[h] = v;
+  return v;
+}
+
+/** Seafloor height (y, negative) at a horizontal position, as drawn. */
 export function floorY(x, z) {
+  const i = Math.floor(x / GROUND_CELL), j = Math.floor(z / GROUND_CELL);
+  const fx = x / GROUND_CELL - i, fz = z / GROUND_CELL - j;
+  const hb = gridHeight(i + 1, j), hc = gridHeight(i, j + 1);
+  if (fx + fz <= 1) { const ha = gridHeight(i, j); return ha + (hb - ha) * fx + (hc - ha) * fz; }
+  const hd = gridHeight(i + 1, j + 1);
+  return hd + (hc - hd) * (1 - fx) + (hb - hd) * (1 - fz);
+}
+
+/** The underlying relief, before it is sampled onto the ground grid. */
+export function floorRaw(x, z) {
   let depth = profileDepth(x);
   const c = character(x);
 
@@ -102,7 +126,9 @@ export function floorY(x, z) {
     relief += c.wall * (big + mid + ridged2(x * 0.09, z * 0.09, 2, 71) * 3);
   }
   if (c.plain > 0.001) {
-    relief += c.plain * ((fbm2(x * 0.004, z * 0.004, 3, 81) - 0.5) * 22 + (fbm2(x * 0.03, z * 0.03, 2, 83) - 0.5) * 1.2);
+    // The plain is close to level where the whale came to rest.
+    const calm = 1 - 0.85 * (1 - smoothstep(50, 190, Math.hypot(x - WHALE_FALL.x, z - WHALE_FALL.z)));
+    relief += c.plain * ((fbm2(x * 0.004, z * 0.004, 3, 81) - 0.5) * 22 * calm + (fbm2(x * 0.03, z * 0.03, 2, 83) - 0.5) * 1.2);
   }
   if (c.trench > 0.001) {
     // Fractured walls with terraces; a ponded, nearly flat floor along the axis.

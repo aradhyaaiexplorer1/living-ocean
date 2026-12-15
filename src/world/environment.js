@@ -22,6 +22,7 @@ export class Environment {
     this.shaft = 0;
     this.examine = 0; // 1 while the visitor studies an animal up close: a soft fill light in dark water
     this.examineLevel = 0;
+    this.exposure = 1; // the eye adapts: looking up at the bright surface stops the view down
     this.skyZenith = new THREE.Vector3();
     this.skyHorizon = new THREE.Vector3();
     this.sunCol = new THREE.Vector3();
@@ -84,6 +85,13 @@ export class Environment {
     // Aim so the beam centre meets the view axis about 14 m out.
     tmp.copy(fwd).multiplyScalar(-14).addScaledVector(right, -0.5).addScaledVector(up, 0.34).normalize();
     U.uLampDir.value.set(tmp.x, tmp.y, tmp.z, Math.cos(THREE.MathUtils.degToRad(13.5)));
+    // Adaptation, as an eye or a camera would: facing the surface from the sunlit layer is far
+    // brighter than facing the reef, so the view stops down smoothly instead of washing out.
+    const upward = smoothstep(0.7, 0.98, -fwd.y);
+    const sd = U.uSunDir.value;
+    const sunward = smoothstep(0.8, 0.985, -(fwd.x * sd.x + fwd.y * sd.y + fwd.z * sd.z));
+    const shallow = day * Math.exp(-this.depth / 45);
+    this.exposure = damp(this.exposure, 1 / (1 + shallow * (1.9 * upward + 5 * sunward)), 1.6, realDt || 1);
     // A faint glow from the visitor's own instruments once daylight is gone.
     const dark = clamp(smoothstep(350, 950, this.depth) + (1 - day) * 0.6, 0, 1);
     this.examineLevel = damp(this.examineLevel, this.examine, 2.5, realDt);

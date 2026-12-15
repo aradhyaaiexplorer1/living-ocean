@@ -445,11 +445,11 @@ const STRUCTURES = [
   ['bell', { name: 'Bell', layer: 0.14, focus: [0, 0.3, 0], view: 2.6, note: 'The outer skin of the bell, over a thick layer of springy jelly (mesoglea). The jelly stores the energy of each contraction and reopens the bell without muscle.' }],
   ['tentacles', { name: 'Marginal tentacles', layer: 0.26, focus: [0, -0.22, 0], view: 2.5, el: -0.12, note: 'A fringe of fine tentacles. Water swept past the margin on each pulse carries prey onto them and onto the mucus of the bell.' }],
   ['arms', { name: 'Oral arms', layer: 0.38, focus: [0, -0.42, 0], view: 2.1, el: 0.05, note: 'Four frilled arms round the mouth. They gather food passed down from the bell and carry it up to the stomach.' }],
-  ['muscle', { name: 'Swimming muscle', layer: 0.52, focus: [0, 0.04, 0], view: 2.3, el: -0.75, note: 'A sheet of muscle fibres one cell thick, running round the underside of the bell. Shortening it closes the bell; nothing but the elastic jelly opens it again.' }],
+  ['muscle', { name: 'Swimming muscle', layer: 0.52, focus: [0, 0.04, 0], view: 2.3, el: -0.32, note: 'A sheet of muscle fibres one cell thick, running round the underside of the bell. Shortening it closes the bell; nothing but the elastic jelly opens it again.' }],
   ['canals', { name: 'Canal system', layer: 0.66, focus: [0, 0.16, 0], view: 2.3, el: 0.85, note: 'Canals carry digested food from the stomach out to a ring canal at the margin. In Aurelia, eight run straight and eight fork repeatedly.', illustrative: 'Fork positions are schematic.' }],
   ['gonads', { name: 'Gonads', layer: 0.8, focus: [0, 0.2, 0], view: 1.25, el: 0.95, note: 'Four horseshoes of reproductive tissue, the pattern that makes a moon jelly recognisable from above.' }],
-  ['stomach', { name: 'Stomach and mouth', layer: 0.92, focus: [0, 0.1, 0], view: 1.1, el: -0.35, note: 'A central stomach with four pouches opens through a short tube (the manubrium) to the mouth.' }],
-  ['rhopalia', { name: 'Rhopalia', layer: 1.12, focus: [0.925, 0.01, 0], view: 0.42, el: 0.12, note: 'Eight small sense organs in notches of the margin. Each holds a dense crystal mass that tells the animal which way is down, and pacemaker nerve cells that set the rhythm of the pulse.' }],
+  ['stomach', { name: 'Stomach and mouth', layer: 0.92, focus: [0, 0.1, 0], view: 1.15, el: 0.55, note: 'A central stomach with four pouches opens through a short tube (the manubrium) to the mouth.' }],
+  ['rhopalia', { name: 'Rhopalia', layer: 1.12, focus: [0.925, 0.012, 0], view: 0.5, el: 0.3, note: 'Eight small sense organs in notches of the margin. Each holds a dense crystal mass that tells the animal which way is down, and pacemaker nerve cells that set the rhythm of the pulse.' }],
 ];
 
 // ------------------------------------------------------------------ the animal
@@ -507,6 +507,16 @@ export class Jelly extends Animal {
   }
 
   focusPoint(out) { return out.copy(this.pos).addScaledVector(this.axis, 0.12 * this.scale); }
+
+  /** Where a structure sits right now, in body units: the bell carries its organs with it. */
+  structureFocus(st, out) {
+    out.set(st.focus[0], st.focus[1], st.focus[2]);
+    const s = Math.min(Math.hypot(out.x, out.z), 1.3);
+    const c = pulseC(this.phase - 0.11 * s * s);
+    const k = 1 - c * 0.3 * Math.pow(Math.min(s, 1), 1.5);
+    out.x *= k; out.z *= k; out.y += c * (0.05 - 0.27 * s * s);
+    return out;
+  }
 
   heading() {
     const h = Math.hypot(this.axis.x, this.axis.z);

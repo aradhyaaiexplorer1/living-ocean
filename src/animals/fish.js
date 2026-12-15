@@ -403,7 +403,8 @@ export class Shoal {
       this.leadTimer = 9 + r() * 16;
       const th = r() * 6.283, rr = Math.sqrt(r()) * R.r;
       let x = R.c[0] + Math.cos(th) * rr, z = R.c[2] + Math.sin(th) * rr;
-      let y = lerp(R.yMin, R.yMax, r());
+      // Bottom dwellers follow the seabed wherever it goes; swimmers keep to their depth band.
+      let y = o.floor ? -Infinity : lerp(R.yMin, R.yMax, r());
       const fl = floorY(x, z) + (o.floor ? o.floor[0] : 1.5);
       if (y < fl) y = fl + (o.floor ? (o.floor[1] - o.floor[0]) * r() : r() * 3);
       this.leadTarget.set(x, Math.min(y, -1.5), z);
@@ -435,9 +436,10 @@ export class Shoal {
       // Out of sight: the group drifts as a whole on a slow tick.
       if (frame % 30 === 0) {
         const step = Math.min(dt * 30, 2);
-        const before = tmp.copy(this.lead);
+        // (_moveLead uses the shared scratch vector, so keep the old position in plain numbers.)
+        const bx = this.lead.x, by = this.lead.y, bz = this.lead.z;
         this._moveLead(step, world);
-        const dx = this.lead.x - before.x, dy = this.lead.y - before.y, dz = this.lead.z - before.z;
+        const dx = this.lead.x - bx, dy = this.lead.y - by, dz = this.lead.z - bz;
         if (o.behaviour !== 'loner') for (const p of this.pos) { p.x += dx; p.y += dy; p.z += dz; }
       }
       return;

@@ -118,7 +118,11 @@ class Builder {
       const len = normal(u, v);
       this.p.push(P[0], P[1], P[2]);
       // Collapsed rows (poles, tips) have no surface to difference: fall back on the hint.
-      if (len < 1e-11) { out(P, u, v, H); const hl = Math.hypot(H[0], H[1], H[2]) || 1; this.n.push(H[0] / hl, H[1] / hl, H[2] / hl); }
+      if (len < 1e-11) {
+        out(P, u, v, H);
+        const hl = Math.hypot(H[0], H[1], H[2]);
+        if (hl > 1e-9) this.n.push(H[0] / hl, H[1] / hl, H[2] / hl); else this.n.push(0, 1, 0);
+      }
       else this.n.push((A[0] / len) * sgn, (A[1] / len) * sgn, (A[2] / len) * sgn);
       uv(u, v, T); this.t.push(T[0], T[1]);
       if (extra) extra(u, v, P, this.x);
@@ -149,7 +153,11 @@ class Builder {
     }, (P, u, v, H) => {
       path(u, C0);
       H[0] = P[0] - C0[0]; H[1] = P[1] - C0[1]; H[2] = P[2] - C0[2];
-      if (Math.hypot(H[0], H[1], H[2]) < 1e-9) { path(Math.min(u + 0.02, 1), C1); H[0] = C0[0] - C1[0]; H[1] = C0[1] - C1[1]; H[2] = C0[2] - C1[2]; if (u < 0.5) { H[0] = -H[0]; H[1] = -H[1]; H[2] = -H[2]; } H[0] = -H[0]; H[1] = -H[1]; H[2] = -H[2]; }
+      if (Math.hypot(H[0], H[1], H[2]) < 1e-9) {
+        // A closed end: the surface faces along the path, away from the rest of the tube.
+        path(u < 0.5 ? u + 0.02 : u - 0.02, C1);
+        H[0] = C0[0] - C1[0]; H[1] = C0[1] - C1[1]; H[2] = C0[2] - C1[2];
+      }
     }, (u, v, T) => { T[0] = part; T[1] = u; });
   }
 
@@ -182,8 +190,8 @@ const ringZ = (u) => {
 
 const FINS = [
   // root: [z, angle round the body] at the leading and trailing ends; d0, d1: leading and trailing ray
-  { lead: [0.31, -0.3], trail: [0.255, -0.85], d0: [0.86, -0.06, -0.5], d1: [0.36, -0.34, -0.87], len: 0.5, amp: 0.085, ph: 0, pair: true },
-  { lead: [-0.02, -0.95], trail: [-0.1, -1.2], d0: [0.72, -0.36, -0.6], d1: [0.24, -0.45, -0.86], len: 0.42, amp: 0.06, ph: 1.9, pair: true },
+  { lead: [0.31, -0.3], trail: [0.25, -0.9], d0: [0.66, -0.16, -0.74], d1: [0.3, -0.5, -0.81], len: 0.54, amp: 0.085, ph: 0, pair: true },
+  { lead: [-0.02, -0.95], trail: [-0.11, -1.2], d0: [0.6, -0.48, -0.64], d1: [0.2, -0.6, -0.78], len: 0.44, amp: 0.06, ph: 1.9, pair: true },
   { lead: [-0.16, HALF_PI], trail: [-0.42, HALF_PI], d0: [0, 0.8, -0.6], d1: [0, 0.42, -0.9], len: 0.2, amp: 0.02, ph: 0.7 },
   { lead: [-0.3, -HALF_PI], trail: [-0.5, -HALF_PI], d0: [0, -0.75, -0.66], d1: [0, -0.4, -0.92], len: 0.15, amp: 0.02, ph: 2.6 },
   { lead: [-0.6, HALF_PI], trail: [-0.6, -HALF_PI], d0: [0, 0.52, -0.85], d1: [0, -0.52, -0.85], len: 0.43, amp: 0.012, ph: 3.3, fork: true },
@@ -193,7 +201,11 @@ let GEO = null;
 function buildGeometry() {
   if (GEO) return GEO;
   const G = {};
-  const radial = (P, u, v, H) => { envAt(P[2], E); H[0] = P[0]; H[1] = P[1] - (E[0] + E[1]) / 2; H[2] = P[2] > 0.99 ? 0.4 : P[2] < Z_TAIL ? -0.4 : 0; };
+  const radial = (P, u, v, H) => {
+    envAt(P[2], E);
+    H[0] = P[0]; H[1] = P[1] - (E[0] + E[1]) / 2; H[2] = P[2] > 0.99 ? 0.4 : P[2] < Z_TAIL ? -0.4 : 0;
+    if (Math.abs(H[0]) + Math.abs(H[1]) + Math.abs(H[2]) < 1e-9) H[2] = P[2] > 0 ? 1 : -1;
+  };
   const upward = (P, u, v, H) => { H[0] = 0; H[1] = 1; H[2] = 0; };
 
   // -- skin: the outer wall, and the floor of the cockpit the eyes sit in
@@ -269,12 +281,12 @@ function buildGeometry() {
   // -- tubular eyes: the rounded retina end, the tube, and the lens that caps it
   {
     const B = new Builder();
-    const RIM = 0.05, LENS_R = 0.056, TUBE = 0.168;
+    const RIM = 0.05, LENS_R = 0.052, TUBE = 0.168;
     const th0 = Math.asin(RIM / LENS_R), lensC = TUBE - LENS_R * Math.cos(th0);
     const parts = [
       [8, (t, o) => { o[0] = -EYE_R * Math.cos(t * HALF_PI); o[1] = EYE_R * Math.sin(t * HALF_PI); }, 0],
       [8, (t, o) => { o[0] = TUBE * t; o[1] = t > 0.92 ? lerp(0.056, RIM, (t - 0.92) / 0.08) : lerp(EYE_R, 0.056, smoothstep(0, 0.85, t)); }, 0.08],
-      [8, (t, o) => { const th = th0 * (1 - t); o[0] = lensC + LENS_R * Math.cos(th); o[1] = LENS_R * Math.sin(th); }, lensC],
+      [10, (t, o) => { const th = th0 * (1 - t); o[0] = lensC + LENS_R * Math.cos(th); o[1] = LENS_R * Math.sin(th); }, lensC],
     ];
     const S = [0, 0];
     for (const sx of [1, -1]) parts.forEach(([n, prof, mid], part) => {
@@ -418,24 +430,26 @@ function buildMaterials(ub, anatomy) {
       float bz = vUv.x, ang = vUv.y;
       float isFloor = step(ang, -0.5);
       float dors = cos(ang * 6.2831853);
-      vec3 base = mix(vec3(0.05, 0.04, 0.036), vec3(0.026, 0.022, 0.024), smoothstep(-0.3, 0.8, dors));
+      vec3 base = mix(vec3(0.1, 0.082, 0.075), vec3(0.055, 0.048, 0.05), smoothstep(-0.3, 0.8, dors));
       // Scales, fading in with distance so they never shimmer.
       vec2 sc = vec2(bz * 21.0, ang * 30.0);
       float fw = max(fwidth(sc.x), fwidth(sc.y));
       sc.x += 0.5 * mod(floor(sc.y), 2.0);
       vec2 sf = fract(sc) - 0.5;
-      float plate = smoothstep(0.55, 0.28, length(sf + vec2(0.14, 0.0)));
+      // Each scale is paler toward its free edge, with a dark line where the next one overlaps it.
+      float gap = smoothstep(0.3, 0.52, length(sf * vec2(0.9, 1.0)));
+      float plate = (0.5 - sf.x) * (1.0 - gap);
       float det = uDetail * (1.0 - smoothstep(0.3, 1.0, fw)) * (1.0 - smoothstep(0.78, 0.9, bz)) * smoothstep(-0.64, -0.56, bz) * (1.0 - isFloor);
-      albedo = base * (1.0 + det * (0.9 * plate - 0.4));
-      spec = 0.22 + det * 0.55 * plate * hash12(floor(sc));
-      gloss = 30.0;
+      albedo = base * (1.0 + det * (0.55 * plate - 0.5 * gap));
+      spec = 0.1 + det * 0.6 * plate * hash12(floor(sc));
+      gloss = 40.0;
       // The cockpit floor under the shield is smooth, wet tissue.
-      albedo = mix(albedo, vec3(0.02, 0.018, 0.022), isFloor);
+      albedo = mix(albedo, vec3(0.05, 0.042, 0.048), isFloor);
       spec = mix(spec, 0.5, isFloor);
       gloss = mix(gloss, 70.0, isFloor);
       float mouth = (1.0 - smoothstep(0.0025, 0.006, abs(vRest.y - (${f4(MOUTH_Y)})))) * smoothstep(0.895, 0.92, vRest.z);
       albedo *= 1.0 - 0.85 * mouth;
-      if (!gl_FrontFacing && isFloor < 0.5) { albedo = vec3(0.1, 0.055, 0.055); spec = 0.08; }
+      if (!gl_FrontFacing && isFloor < 0.5) { albedo = vec3(0.2, 0.1, 0.1); spec = 0.08; }
     `,
   });
 
@@ -516,25 +530,25 @@ function buildMaterials(ub, anatomy) {
       if (vUv.x > 1.5) {
         // The lens: clear green, so light entering one side lights the whole bead.
         float fr = pow(1.0 - nv, 2.0);
-        albedo = mix(vec3(0.03, 0.34, 0.045), vec3(0.2, 0.78, 0.12), 0.25 + 0.75 * fr);
-        transCol = vec3(0.16, 0.9, 0.12);
+        albedo = mix(vec3(0.07, 0.62, 0.07), vec3(0.34, 1.1, 0.2), 0.2 + 0.8 * fr);
+        transCol = vec3(0.2, 1.0, 0.14);
         trans = 0.9; spec = 1.5; gloss = 120.0;
       } else if (vUv.x > 0.5) {
         float around = atan(vRest.z - ${f4(EYE_Z)}, abs(vRest.x) - ${f4(EYE_X)});
         float streak = vnoise(vec2(around * 14.0, vUv.y * 3.0 + uSeed)) * uDetail;
         float lip = smoothstep(0.9, 0.96, vUv.y);
-        albedo = mix(vec3(0.04, 0.045, 0.05) * (0.8 + 0.5 * streak), vec3(0.01), lip);
-        spec = mix(0.75, 0.3, lip); gloss = 40.0;
+        albedo = mix(vec3(0.1, 0.115, 0.13) * (0.75 + 0.5 * streak), vec3(0.015), lip);
+        spec = mix(0.9, 0.3, lip); gloss = 40.0;
       } else {
-        albedo = vec3(0.028, 0.028, 0.034);
-        spec = 0.5; gloss = 34.0;
+        albedo = vec3(0.07, 0.075, 0.09);
+        spec = 0.6; gloss = 34.0;
       }
       alpha = uNear;
     `,
   });
 
   M.fins = oceanMaterial({
-    ...thin, name: 'barreleye-fins', uniforms: { ...ub, ...anatomy.uniformsFor('fins') },
+    ...solid, name: 'barreleye-fins', uniforms: { ...ub, ...anatomy.uniformsFor('fins') },
     vertexPars: VERT + 'attribute vec4 aFin; // root to tip, along the root, phase, flap amplitude',
     vertexDeform: /* glsl */ `
       vRest = position;
@@ -547,11 +561,11 @@ function buildMaterials(ub, anatomy) {
       float nv = abs(dot(N, V));
       float rl = vUv.y * 13.0;
       float ray = (1.0 - smoothstep(0.1, 0.24, abs(fract(rl) - 0.5))) * (1.0 - smoothstep(0.3, 1.3, fwidth(rl))) * mix(0.3, 1.0, uDetail);
-      albedo = mix(vec3(0.03, 0.027, 0.03), vec3(0.085, 0.072, 0.065), ray);
-      transCol = vec3(0.2, 0.16, 0.14);
-      float edge = (1.0 - smoothstep(0.86, 1.0, vUv.x)) * smoothstep(0.0, 0.04, vUv.y) * (1.0 - smoothstep(0.96, 1.0, vUv.y));
-      alpha = (0.5 + 0.36 * ray + 0.12 * (1.0 - nv)) * edge;
-      trans = 0.8; spec = 0.35; gloss = 44.0;
+      albedo = mix(vec3(0.075, 0.064, 0.066), vec3(0.17, 0.145, 0.13), ray);
+      transCol = vec3(0.3, 0.24, 0.2);
+      // Opaque, so a fin hides the lamp beam behind it as the body does; only the margin thins out.
+      alpha = 1.0 - smoothstep(0.93, 1.0, vUv.x);
+      trans = 0.8; spec = 0.3 + 0.2 * (1.0 - nv); gloss = 44.0;
     `,
   });
 
@@ -674,7 +688,7 @@ export class Barreleye extends Animal {
     };
     const M = (this.materials = buildMaterials(this.ub, this.anatomy));
     const group = (this.object = new THREE.Group());
-    // Created in drawing order: the two see-through parts last, fins before the shield.
+    // The one see-through part is made last, so it is drawn over everything inside it.
     const mk = (key, inner, small) => {
       const m = new THREE.Mesh(G[key], M[key]);
       m.userData.inner = inner; m.userData.small = small;
@@ -905,7 +919,7 @@ export class Barreleye extends Animal {
       const i = s.nearest(this.pos, best, this._free);
       if (i >= 0) { best = s.pos[i].distanceTo(this.pos); g = s; gi = i; }
     }
-    this.pitch *= 1; this._pose();
+    this._pose();
     const sc = this.scale;
     const start = v1.copy(this.eyeW).addScaledVector(this.fwd, -4.5 * sc).addScaledVector(this.up, 8 * sc).addScaledVector(this.right, 1.2 * sc);
     if (!g) {
@@ -917,7 +931,6 @@ export class Barreleye extends Animal {
     this.demoT = 0; this.demoYaw = this.yaw; this.demoOn = true;
     this.cooldown = 0; this.eyeHold = false;
     this._lock(g, gi);
-    this.demoOn = true;
   }
 
   /** Carry the borrowed copepod in over the head, then down an arc to just in front of the mouth. */

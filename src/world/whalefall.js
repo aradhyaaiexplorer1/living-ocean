@@ -382,9 +382,10 @@ function buildSkeleton() {
   jaw(M, -1);
 
   // ---- one flipper, lying flat beside the chest and coming apart
-  M.compose(v.set(2.45, 0, 1.95), q.setFromEuler(e.set(0, -2.0, 0, 'YZX')), one);
+  // Raised by the height of the sediment mounded against bone, or these flat bones would lie under it.
+  M.compose(v.set(2.45, 0.09, 1.95), q.setFromEuler(e.set(0, -2.0, 0, 'YZX')), one);
   const FL = M.clone();
-  bone(xf([[-0.05, 0.03, 0, 0.09, 0.04], [-0.25, 0.025, 0, 0.25, 0.02], [-0.5, 0.02, 0, 0.4, 0.014], [-0.62, 0.02, 0, 0.42, 0.012], [-0.66, 0.018, 0, 0.3, 0.008]], FL), dirOf(Z, FL), { segs: 10, lump: 0.08, cap: 0 });
+  bone(xf([[-0.05, 0.03, 0, 0.09, 0.04], [-0.25, 0.022, 0, 0.25, 0.02], [-0.5, 0.012, 0, 0.4, 0.014], [-0.62, 0.006, 0, 0.42, 0.012], [-0.66, 0, 0, 0.3, 0.008]], FL), dirOf(Z, FL), { segs: 10, lump: 0.08, cap: 0 });
   bone(xf([[0.02, 0.045, 0, 0.1, 0.085], [0.12, 0.045, 0, 0.075, 0.062], [0.28, 0.04, 0, 0.07, 0.058], [0.4, 0.04, 0, 0.095, 0.065]], FL), dirOf(Z, FL), { segs: 9, lump: 0.08, cap: 0 });
   bone(xf([[0.45, 0.03, -0.06, 0.055, 0.03], [0.7, 0.025, -0.09, 0.06, 0.027], [1.02, 0.02, -0.12, 0.072, 0.026]], FL), dirOf(Z, FL), { segs: 8, lump: 0.08, cap: 0 });
   bone(xf([[0.45, 0.03, 0.07, 0.05, 0.03], [0.7, 0.025, 0.12, 0.046, 0.026], [0.98, 0.02, 0.17, 0.06, 0.024]], FL), dirOf(Z, FL), { segs: 8, lump: 0.08, cap: 0 });
@@ -415,9 +416,20 @@ vec3 bumpN(vec3 N, vec3 p, float h, float strength){
 }
 `;
 
+// At arm's length the lamp is strong enough to bleach anything pale to plain white. These surfaces
+// give some of it back, so pores and colour survive a close look; beyond a few metres nothing changes.
+const KEEP = /* glsl */ `
+float lampKeep(vec3 wp){
+  vec3 L;
+  float hot = dot(lampAt(wp, L), vec3(0.3333));
+  return 1.0 / (1.0 + 0.7 * max(hot - 0.8, 0.0));
+}
+`;
+
 const BONE_FRAG_PARS = /* glsl */ `
 varying vec3 vInfo; // per-bone seed, 1 on spongy end faces, height above the sediment (m)
 ${BUMP}
+${KEEP}
 // Distance to the nearest point of a jittered lattice: pores.
 float pitDist(vec3 p){
   vec3 i = floor(p - 0.5), f = p - i;
@@ -441,7 +453,8 @@ float coarse = 1.0 - smoothstep(7.0, 16.0, dist);
 float pore = 0.0, hole = 0.0;
 if (coarse > 0.0) {
   float d2 = pitDist(p * mix(34.0, 60.0, spongy) + seed * 2.3);
-  hole = (1.0 - smoothstep(mix(0.1, 0.26, spongy), mix(0.2, 0.4, spongy), d2)) * coarse;
+  // Larger openings come in clusters, not everywhere.
+  hole = (1.0 - smoothstep(mix(0.1, 0.26, spongy), mix(0.2, 0.4, spongy), d2)) * coarse * max(spongy, smoothstep(0.5, 0.64, vnoise3(p * 7.0 + seed * 4.1)));
   if (fine > 0.0) {
     float d1 = pitDist(p * mix(170.0, 110.0, spongy) + seed);
     pore = (1.0 - smoothstep(0.14, 0.3, d1)) * fine;
@@ -451,20 +464,24 @@ if (coarse > 0.0) {
 float grain = vnoise(vec2(vUv.x * 7.0 + seed, vUv.y * 40.0));
 float crack = (1.0 - smoothstep(0.0, 0.03, abs(vnoise(vec2(vUv.x * 2.2 + seed * 3.0, vUv.y * 11.0)) - 0.5))) * coarse * (1.0 - spongy);
 float h = (mid - 0.5) * 0.004 + (grain - 0.5) * 0.0012 * fine - pore * 0.0011 - hole * 0.0035 - crack * 0.002;
-vec3 bone = mix(vec3(0.60, 0.55, 0.43), vec3(0.88, 0.85, 0.76), smoothstep(0.3, 0.72, big));
+vec3 bone = mix(vec3(0.50, 0.46, 0.36), vec3(0.80, 0.77, 0.68), smoothstep(0.3, 0.72, big));
 bone *= 0.88 + 0.24 * mid;
 bone = mix(bone, vec3(0.52, 0.44, 0.31), spongy * 0.55);
-bone *= (1.0 - 0.5 * pore) * (1.0 - 0.7 * hole) * (1.0 - 0.4 * crack);
+// Pits stay dark however hard the lamp hits, so the surface still reads when it is overexposed.
+bone *= (1.0 - 0.85 * pore) * (1.0 - 0.93 * hole) * (1.0 - 0.6 * crack);
 // Stained dark where it meets the sediment.
 float st = 1.0 - smoothstep(-0.01, 0.06 + 0.2 * big, hgt + (mid - 0.5) * 0.05);
 bone = mix(bone, mix(vec3(0.09, 0.08, 0.07), vec3(0.22, 0.18, 0.13), mid), st * 0.88);
 // A thin drape of sediment settles on faces that look upward.
-float drape = smoothstep(0.35, 0.95, N.y + (mid - 0.5) * 0.6 + (big - 0.5) * 0.4) * 0.8;
-drape = max(drape, (1.0 - smoothstep(0.0, 0.2, hgt)) * smoothstep(0.0, 0.5, N.y) * 0.75);
+float patchy = smoothstep(0.35, 0.65, vnoise3(p * 31.0 + seed));
+float drape = smoothstep(0.5, 0.95, N.y + (big - 0.5) * 0.6) * (0.3 + 0.45 * patchy);
+drape = max(drape, (1.0 - smoothstep(0.0, 0.2, hgt)) * smoothstep(0.0, 0.5, N.y) * 0.6);
 vec3 sed = mix(vec3(0.40, 0.37, 0.31), vec3(0.52, 0.49, 0.42), mid);
 albedo = mix(bone, sed * (0.85 + 0.2 * grain), drape);
 N = bumpN(N, vRel, h * (1.0 - 0.75 * drape), 1.0);
-spec = 0.09 * (1.0 - drape) * (1.0 - st);
+float keep = lampKeep(wp);
+albedo *= keep;
+spec = 0.09 * (1.0 - drape) * (1.0 - st) * keep;
 gloss = 16.0;
 `;
 
@@ -498,8 +515,8 @@ float wormHide(){ return smoothstep(aRnd.z * 0.6, aRnd.z * 0.6 + 0.4, uRetract);
 vec3 wormPoint(float part, float t){
   float hide = wormHide();
   float size = 0.75 + 0.6 * aRnd.y;
-  float Lt = 0.011 * size * (1.0 - 0.75 * hide);
-  float Lp = 0.021 * size * (1.0 - hide);
+  float Lt = 0.009 * size * (1.0 - 0.75 * hide);
+  float Lp = 0.018 * size * (1.0 - hide);
   vec3 d = aDir;
   vec3 e1 = normalize(cross(d, abs(d.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
   vec3 e2 = cross(d, e1);
@@ -511,7 +528,7 @@ vec3 wormPoint(float part, float t){
   float splay = (0.25 + 0.5 * aRnd.w) * (1.0 - hide);
   P += rad * isPalp * (0.0012 * size + Lp * (0.12 * t + splay * t * t));
   // The bottom current leans every plume the same way; slow gusts travel across the patch.
-  float h01 = hgt / 0.035;
+  float h01 = hgt / 0.03;
   float along = dot(aBase, uFlow);
   float wave = sin(uTime * (0.55 + 0.25 * aRnd.w) + aRnd.x * 6.2832 - along * 14.0);
   float gust = 0.5 + 0.5 * sin(uTime * 0.21 - along * 5.0 + 1.3);
@@ -539,8 +556,8 @@ objectNormal = normalize(normalize(toCam) + sideV * position.x * 0.9);
 const WORM_FRAG = /* glsl */ `
 float t = vW.y;
 float across = abs(vUv.x * 2.0 - 1.0);
-float pin = t * 64.0;
-float resolved = 1.0 - smoothstep(0.5, 1.8, fwidth(pin));
+float pin = t * 13.0 - across * 1.2;
+float resolved = 1.0 - smoothstep(0.3, 1.1, fwidth(pin));
 if (vW.x < 0.5) {
   // The tube the worm draws back into.
   albedo = mix(vec3(0.74, 0.56, 0.5), vec3(0.92, 0.78, 0.72), t);
@@ -550,15 +567,17 @@ if (vW.x < 0.5) {
 } else {
   // A palp: a red shaft fringed with fine pinnules.
   float shaft = 1.0 - smoothstep(0.22, 0.42, across);
-  float comb = mix(0.6, 0.5 + 0.5 * sin(pin * 6.2832), resolved);
-  float fringe = (1.0 - smoothstep(0.55, 1.0, across)) * comb;
-  albedo = mix(vec3(0.72, 0.07, 0.05), vec3(1.0, 0.2, 0.13), shaft);
-  transCol = vec3(1.0, 0.22, 0.14);
-  alpha = max(shaft, fringe * 0.85) * (1.0 - smoothstep(0.93, 1.0, t));
+  float comb = mix(0.55, smoothstep(0.25, 0.6, 0.5 + 0.5 * sin(pin * 6.2832)), resolved);
+  float fringe = (1.0 - smoothstep(0.75, 1.0, across)) * comb;
+  albedo = mix(vec3(0.50, 0.03, 0.02), vec3(0.80, 0.06, 0.035), shaft);
+  transCol = vec3(0.85, 0.08, 0.05);
+  alpha = max(shaft, fringe) * (1.0 - smoothstep(0.93, 1.0, t));
   trans = 0.7;
 }
 alpha *= mix(0.4, 1.0, vW.z);
-spec = 0.25; gloss = 40.0;
+float keep = lampKeep(wp);
+albedo *= keep; transCol *= keep;
+spec = 0.25 * keep; gloss = 40.0;
 `;
 
 const CUKE_VERT_PARS = /* glsl */ `
@@ -593,20 +612,22 @@ float part = vInfo.x;
 float isBody = 1.0 - step(0.5, part), isSail = step(0.5, part) * (1.0 - step(1.5, part)), isTent = step(1.5, part);
 float nv = max(dot(N, V), 0.0);
 float mott = fbm3(vObj * 9.0 + uSeed);
-float spots = smoothstep(0.6, 0.75, vnoise3(vObj * 36.0 + uSeed * 3.0));
-vec3 pale = vec3(0.76, 0.64, 0.92), deep = vec3(0.44, 0.28, 0.6);
+float spots = smoothstep(0.6, 0.8, vnoise3(vObj * 60.0 + uSeed * 3.0));
+vec3 pale = vec3(0.70, 0.56, 0.84), deep = vec3(0.42, 0.27, 0.56);
 albedo = mix(deep, pale, 0.3 + 0.7 * mott);
-albedo *= 1.0 - 0.22 * spots;
+albedo *= 1.0 - 0.12 * spots;
 // The gut, packed with sediment, shows as a darker core through the body wall.
 albedo = mix(albedo, vec3(0.27, 0.21, 0.24), pow(nv, 2.5) * 0.4 * isBody);
 // Sediment clings to the sole and to the tentacle tips.
 float low = (1.0 - smoothstep(0.0, 0.035, vObj.y)) * isBody + smoothstep(0.5, 1.0, vInfo.z) * isTent;
 albedo = mix(albedo, vec3(0.46, 0.43, 0.37), low * 0.6);
 albedo = mix(albedo, vec3(0.86, 0.78, 0.84), isTent * 0.4);
-albedo += pale * 0.3 * pow(1.0 - nv, 3.0);
+albedo += pale * 0.2 * pow(1.0 - nv, 3.0);
 transCol = vec3(0.82, 0.62, 1.0);
 trans = mix(0.5, 0.95, isSail * smoothstep(0.1, 0.6, vInfo.z));
-spec = 0.5; gloss = 70.0;
+float keep = lampKeep(wp);
+albedo *= keep; transCol *= keep;
+spec = 0.5 * keep; gloss = 70.0;
 `;
 
 // ------------------------------------------------------------------ the site
@@ -851,7 +872,7 @@ export class Osedax extends Animal {
     this.uw = { uCamObj: { value: new V3(0, 0, 2) }, uRetract: { value: 0 }, uFlow: { value: FLOW } };
     this.object = new THREE.Mesh(g, oceanMaterial({
       name: 'osedax', side: THREE.DoubleSide, dither: true, uniforms: this.uw,
-      vertexPars: WORM_VERT_PARS, vertexDeform: WORM_VERT, fragPars: 'varying vec3 vW;', fragSurface: WORM_FRAG,
+      vertexPars: WORM_VERT_PARS, vertexDeform: WORM_VERT, fragPars: 'varying vec3 vW;' + KEEP, fragSurface: WORM_FRAG,
     }));
     this.object.position.copy(this.pos);
     this.object.matrixAutoUpdate = false; this.object.updateMatrix();
@@ -911,10 +932,11 @@ function cucumberGeometry() {
   sk.sweep(body, new V3(-1, 0, 0), { segs: 18, id: 0, lump: 0.04, lumpF: 5, shape: flat, foot: false });
   const sail = [];
   for (let i = 0; i <= 10; i++) {
-    const f = i / 10, g = Math.pow(f, 0.85);
-    sail.push([0, 0.08 + 0.8 * (f - 0.08 * f * f), -0.34 - 0.24 * Math.pow(f, 1.6), lerp(0.115, 0.012, g), lerp(0.075, 0.009, g)]);
+    // Broad at the base and blunt at the top: a sail, not a whip.
+    const f = i / 10, g = Math.pow(f, 1.25), end = i === 10 ? 0.5 : 1;
+    sail.push([0, 0.08 + 0.8 * (f - 0.08 * f * f), -0.33 - 0.22 * Math.pow(f, 1.6), lerp(0.13, 0.03, g) * end, lerp(0.08, 0.02, g) * end]);
   }
-  sk.sweep(sail, new V3(0, 0, 1), { segs: 12, id: 1, lump: 0.03, foot: false });
+  sk.sweep(sail, new V3(0, 0, 1), { segs: 12, id: 1, lump: 0.03, foot: false, capEnd: 0 });
   // A horseshoe of short feeding tentacles round the mouth, under the front of the body.
   const NT = 12;
   for (let k = 0; k < NT; k++) {
@@ -952,7 +974,7 @@ export class SeaCucumber extends Animal {
     };
     this.object = new THREE.Mesh(cucumberGeometry(), oceanMaterial({
       name: 'seacucumber', uniforms: this.uc, vertexPars: CUKE_VERT_PARS, vertexDeform: CUKE_VERT,
-      fragPars: 'varying vec3 vInfo; uniform float uSeed;', fragSurface: CUKE_FRAG,
+      fragPars: 'varying vec3 vInfo; uniform float uSeed;' + KEEP, fragSurface: CUKE_FRAG,
     }));
     this.object.scale.setScalar(this.scale);
     this._orient();

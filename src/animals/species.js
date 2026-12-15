@@ -94,7 +94,9 @@ export const SPECIES = {
     id: 'amphipod', name: 'Hadal amphipod', latin: 'Hirondellea gigas', radius: 0.03,
     inhabit: true,
     notes: 'The only animal caught in baited traps at 10,897 m in the Challenger Deep. Two to five centimetres long.',
-    range: 'Deepest trenches', sources: ['Kobayashi et al. 2012'],
+    range: 'Deepest trenches',
+    illustrative: 'The source confirms this species at 10,897 m. Showing the same animal at the trench rim, near 6,000 m, is an assumption.',
+    sources: ['Kobayashi et al. 2012'],
   },
   snailfish: {
     id: 'snailfish', name: 'Hadal snailfish', latin: 'Pseudoliparis swirei', radius: 0.13,

@@ -165,6 +165,10 @@ export class Benchmark {
       settings: { quality: app.settings.quality, level: d.quality, canvas: d.canvas, internal: d.internal, msaa: d.msaa, bloom: d.bloom, effects: d.effects, reducedMotion: app.settings.reducedMotion },
       startup: { constructMs: Math.round(app.bootMs), firstFrameMs: app.firstFrameAt ? Math.round(app.firstFrameAt) : null },
       segments: segs, memory: mem, heapGrowth: growth,
+      input: (() => {
+        const v = Float64Array.from(app.inputMs).sort();
+        return v.length ? { presses: v.length, median: +pct(v, 0.5).toFixed(1), worst: +v[v.length - 1].toFixed(1) } : null;
+      })(),
     };
   }
 
@@ -179,6 +183,8 @@ export class Benchmark {
     L.push('Segment                                             frames  median   p95    worst  >50 ms');
     for (const s of r.segments) L.push(`${s.name.padEnd(50)} ${String(s.frames).padStart(6)}  ${s.median.toFixed(1).padStart(5)}  ${s.p95.toFixed(1).padStart(5)}  ${s.worst.toFixed(0).padStart(5)}  ${String(s.stalls).padStart(5)}`);
     L.push('(frame times in milliseconds; 16.7 ms is 60 frames a second)');
+    if (r.input) L.push(`Key press to drawn frame: median ${r.input.median} ms, worst ${r.input.worst} ms over your last ${r.input.presses} presses (add one screen refresh for the display)`);
+    else L.push('Key press to drawn frame: press some keys before running this to get a figure');
     if (r.heapGrowth) L.push(`JS heap: ${r.heapGrowth.fromMB} MB to ${r.heapGrowth.toMB} MB over ${r.heapGrowth.minutes} minutes`);
     else L.push('JS heap: this browser does not report it');
     const m0 = r.memory[0], m1 = r.memory[r.memory.length - 1];

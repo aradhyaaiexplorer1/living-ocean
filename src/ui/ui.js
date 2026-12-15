@@ -155,6 +155,7 @@ export class UI {
     if (this.modalOpen) { this.closeSettings(); return true; }
     if (!this.chooser.hidden) { this.hideChooser(); return true; }
     if (!this.depthPanel.hidden) { this.depthPanel.hidden = true; return true; }
+    if (!this.depthPanel.hidden) { this.depthPanel.hidden = true; return true; }
     return false;
   }
 
@@ -328,6 +329,7 @@ export class UI {
     const ruler = h('div', { class: 'ruler', id: 'depth-ruler', title: 'Click any depth to travel there', onclick: (e) => {
       const r = ruler.getBoundingClientRect();
       app.travelToDepth(rulerDepth((e.clientY - r.top) / r.height));
+      this.depthPanel.hidden = true;
     } });
     for (const z of ZONES) {
       const top = rulerPos(z.top) * 100, bot = rulerPos(Math.min(z.bottom, RULER_MAX)) * 100;
@@ -337,14 +339,14 @@ export class UI {
     ruler.append(this.rulerMark);
     const list = h('div', { class: 'sites' });
     for (const s of SITES) {
-      list.append(h('button', { class: 'opt', 'data-site': s.id, onclick: () => { app.travelToSite(s); } },
+      list.append(h('button', { class: 'opt', 'data-site': s.id, onclick: () => { app.travelToSite(s); this.depthPanel.hidden = true; } },
         h('span', { text: s.name }), h('small', { text: `${fmtDepth(-s.pos[1])} · ${s.note}` })));
     }
     if (app.bookmarks.length) {
       list.append(h('div', { class: 'lab', text: 'Bookmarked animals' }));
       for (const b of app.bookmarks) {
         list.append(h('div', { class: 'bm' },
-          h('button', { class: 'opt', 'data-bookmark': b.id, onclick: () => app.visitBookmark(b.id) }, h('span', { text: b.name })),
+          h('button', { class: 'opt', 'data-bookmark': b.id, onclick: () => { app.visitBookmark(b.id); this.depthPanel.hidden = true; } }, h('span', { text: b.name })),
           h('button', { class: 'icon', 'aria-label': `Remove bookmark ${b.name}`, onclick: () => { app.bookmarks.splice(app.bookmarks.indexOf(b), 1); this.refreshDepth(); this.onSelection(); }, text: '×' })));
       }
     }

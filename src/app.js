@@ -40,6 +40,9 @@ export class App {
 
     this.canvas = canvas;
     const R = (this.R = new Renderer(canvas));
+    this.sites = SITES;
+    this.U = U; // the shared water uniforms, for the checks in tests/
+    this.inputMs = [];
     R.setQuality(this.settings.quality);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.07, 1600);
@@ -460,10 +463,18 @@ export class App {
     world.realDt = realDt;
     world.threats.length = 0;
 
-    // Camera first, in real time. An inhabited animal is steered with the same keys.
+    // Animals move first (an inhabited one is steered with the same keys), then the camera,
+    // in real time, so a view that rides with an animal never trails it by a frame.
     const sel = this.selected;
     if (sel?.controlled) sel.control(inp, clock.dt, world, rig.yaw);
     this.tour.update(realDt);
+    this.animals.update(clock.dt, world, this.camera);
+    this.flow.update(clock.dt, realDt, this.camera, this.R.rh);
+    // A structure being examined is tracked as the body moves, so it stays in the centre.
+    if (rig.mode === 'anatomy' && this.structureIndex >= 0 && this.selected?.anatomy) {
+      const a = this.selected, st = a.anatomy.structures[this.structureIndex];
+      if (st) rig.setFocusLocal(a.structureFocus ? a.structureFocus(st, v1) : v1.set(st.focus[0], st.focus[1], st.focus[2]));
+    }
     rig.update(realDt);
     if (this.pendingVisit && rig.mode === 'free') { const a = this.pendingVisit; this.pendingVisit = null; if (a.alive) this.select(a); }
     world.visitor.speed = rig.speed;
@@ -473,6 +484,7 @@ export class App {
 
     this._runOpening(clock.dt);
     this.env.update(clock.hours, clock.time, this.camera, realDt);
+    this.R.exposure = this.env.exposure;
     U.uPxAngle.value = (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / Math.max(this.R.rh, 1);
     const R = this.R;
     R.shaft = this.env.shaft;
@@ -485,8 +497,6 @@ export class App {
     this.backdrop.update(this.camera);
     this.surface.update(this.camera);
     this.kelp.update(this.camera, R.effects);
-    this.animals.update(clock.dt, world, this.camera);
-    this.flow.update(clock.dt, realDt, this.camera, R.rh);
     if (this.whaleFall) this.whaleFall.update(this.camera, world);
     this.particles.densityScale = 0.45 + 0.55 * R.effects;
     this.particles.update(this.camera, this.env, clock.time, clock.dt, realDt, R.rh);
@@ -512,6 +522,12 @@ export class App {
     this.ui.update(realDt);
     R.render(this.scene, this.camera, clock.real);
     if (!this.firstFrameAt) this.firstFrameAt = performance.now();
+    // Key press to the end of the first frame drawn with it (the display adds its own refresh).
+    if (inp.probeAt > 0) {
+      const ms = performance.now() - inp.probeAt;
+      inp.probeAt = 0;
+      if (ms < 2000) { this.inputMs.push(ms); if (this.inputMs.length > 60) this.inputMs.shift(); }
+    }
     this.frameMs = damp(this.frameMs, rawMs, 4, realDt);
     if (this.stats) this.stats.push(rawMs);
     if (!first && !this.bench.fixedQuality) R.govern(rawMs, realDt);
@@ -526,6 +542,8 @@ export class App {
 
   // ---------------------------------------------------------------- facts for the HUD
   depth() { return Math.max(0, -this.rig.pos.y); }
+  /** Height of the drawn seabed at a point. */
+  groundAt(x, z) { return floorY(x, z); }
   zone() { return zoneAt(this.depth()); }
   nearSite() {
     const p = this.rig.pos;

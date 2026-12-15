@@ -138,8 +138,10 @@ vec3 lampAt(vec3 wp, out vec3 L){
   L = toL / max(d, 1e-4);
   float cs = dot(-L, uLampDir.xyz);
   float cone = smoothstep(uLampDir.w, mix(uLampDir.w, 1.0, 0.55), cs);
-  float att = 1.0 / (1.0 + 0.055 * d * d);
-  return uLampCol * (uLampPos.w * cone * att * 7.0) * exp(-uC * d);
+  // A collimated lamp: gentle falloff, so it reaches about twenty metres through clear water
+  // without burning out whatever is a metre from the lens.
+  float att = 1.0 / (1.0 + 0.008 * d * d);
+  return uLampCol * (uLampPos.w * cone * att * 2.8) * exp(-uC * d);
 }
 vec3 selfGlowAt(vec3 rel){
   float d2 = dot(rel, rel);

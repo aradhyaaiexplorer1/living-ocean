@@ -70,7 +70,7 @@ kbd { font: inherit; font-size: 11.5px; margin-left: 8px; padding: 1px 6px; bord
 .about p { margin: 5px 0 0; font-size: 13px; }
 
 /* Anatomy */
-.anat { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); width: 268px; padding: 14px 16px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 10px; }
+.anat { position: absolute; right: 18px; top: 76px; max-height: calc(100vh - 96px); overflow: auto; width: 268px; padding: 14px 16px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 10px; }
 .anat .row { justify-content: flex-start; }
 .anat .about { border-top: 1px solid var(--line); }
 input[type='range'] { width: 100%; accent-color: #a8e4ee; height: 22px; margin: 0; }

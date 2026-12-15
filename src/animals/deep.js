@@ -27,7 +27,7 @@ const N_NODE = 150;      // stem nodes simulated on the CPU
 const SUB = 3;           // ribbon points drawn per stem segment
 const NECTO = 0.52;      // metres of stem that carry the swimming bells
 const N_BELL = 16;
-const POLYPS = 6;        // feeding polyps in one group; each has one tentacle
+const POLYPS = 9;        // feeding polyps in one group; each has one tentacle
 const T_SEG = 12;
 const COIL_R = 0.065;    // radius of the coil a contracted stretch of stem winds into (m)
 const SHORTEN = 0.4;     // how far a fully contracted segment shortens
@@ -78,12 +78,12 @@ function siphGeometry() {
   const pos = [], nor = [], uv = [], base = [], rnd = [], idx = [];
   const tpos = [], tuv = [], trnd = [], tidx = [];
   const shape = [[0, 0.26], [0.14, 0.42], [0.36, 1], [0.62, 0.9], [0.86, 0.46], [1, 0.58]];
-  const RS = 6;
+  const RS = 8;
   for (let p = 0; p < POLYPS; p++) {
     const ang = ((p + rand() * 0.8) / POLYPS) * TAU;
-    const lean = -0.1 + rand() * 0.75;
-    const len = lerp(0.05, 0.085, rand()), rmax = len * lerp(0.13, 0.17, rand());
-    const bx = Math.cos(ang) * 0.011, by = Math.sin(ang) * 0.011, bz = (rand() - 0.5) * 0.05;
+    const lean = -0.4 + rand() * 0.9;
+    const len = lerp(0.045, 0.09, rand()), rmax = len * lerp(0.15, 0.21, rand());
+    const bx = Math.cos(ang) * 0.011, by = Math.sin(ang) * 0.011, bz = (rand() - 0.5) * 0.07;
     const ax = Math.cos(ang) * Math.cos(lean), ay = Math.sin(ang) * Math.cos(lean), az = -Math.sin(lean);
     // Two directions across the polyp.
     let ex = -Math.sin(ang), ey = Math.cos(ang), ez = 0;
@@ -164,15 +164,16 @@ function siphMaterials(us) {
     `,
     fragPars: 'varying vec3 vSide; varying float vThin;',
     fragSurface: /* glsl */ `
-      float x = vUv.x * 2.0 - 1.0;
+      // Clamped: multisampling can sample a little past the ribbon's edge.
+      float x = clamp(vUv.x * 2.0 - 1.0, -1.0, 1.0);
       // The ribbon faces the camera; shade it as the round cord it stands for.
-      N = normalize(normalize(vNrm) * sqrt(max(1.0 - x * x, 0.0)) + normalize(vSide) * x);
+      N = normalize(normalize(vNrm) * sqrt(1.0 - x * x) + normalize(vSide) * x);
       float x2 = x * x;
       albedo = vec3(0.82, 0.85, 0.92);
       transCol = vec3(0.94, 0.97, 1.0);
-      alpha = (0.5 + 0.35 * x2) * (1.0 - x2 * x2 * x2) * mix(0.4, 1.0, vThin);
-      trans = 0.8; spec = 0.3; gloss = 40.0;
-      lit = alpha * 0.55;
+      alpha = (0.5 + 0.35 * x2) * (1.0 - x2 * x2 * x2) * mix(0.4, 1.0, clamp(vThin, 0.0, 1.0));
+      trans = 0.8; spec = 0.2; gloss = 40.0;
+      lit = alpha * (0.24 + 0.1 * x2);
     `,
   });
   M.bells = oceanMaterial({
@@ -201,8 +202,8 @@ function siphMaterials(us) {
       albedo = vec3(0.8, 0.86, 0.96);
       transCol = vec3(0.9, 0.95, 1.0);
       alpha = mix(0.03 + 0.45 * fres, 0.09 + 0.22 * fres + 0.07 * fib, vIn);
-      trans = 1.0; spec = 0.6; gloss = 80.0;
-      lit = mix(0.07 + 0.7 * fres, 0.11 + 0.3 * fres + 0.08 * fib * (0.4 + vC), vIn);
+      trans = 1.0; spec = 0.35; gloss = 80.0;
+      lit = mix(0.015 + 0.2 * fres, 0.025 + 0.08 * fres + 0.03 * fib * (0.4 + vC), vIn);
     `,
   });
   const GROUP_PARS = SIPH_PARS + /* glsl */ `
@@ -235,9 +236,10 @@ function siphMaterials(us) {
       albedo = vec3(0.84, 0.87, 0.94);
       transCol = vec3(0.95, 0.97, 1.0);
       float lip = smoothstep(0.84, 1.0, vAlong);
-      alpha = 0.2 + 0.5 * fres + 0.15 * lip;
-      trans = 0.9; spec = 0.25; gloss = 40.0;
-      lit = 0.13 + 0.4 * fres + 0.1 * lip;
+      // Clear sacs: the walls catch the light edge-on, the middle lets the dark through.
+      alpha = 0.14 + 0.55 * fres + 0.12 * lip;
+      trans = 0.9; spec = 0.2; gloss = 40.0;
+      lit = 0.03 + 0.34 * fres + 0.05 * lip;
     `,
   });
   M.tentacles = oceanMaterial({
@@ -253,7 +255,7 @@ function siphMaterials(us) {
         vec3 outw = normalize(gm * vec3(position.xy, 0.0) + vec3(0.0, 1e-4, 0.0));
         float L = uTentL * (0.5 + 0.7 * aRand.x) * aInst.y * (1.0 - 0.72 * aFlow.w);
         float ph = aRand.y * 40.0 + aInst.x;
-        vec3 p = rootW + outw * (L * 0.34 * (1.0 - (1.0 - u) * (1.0 - u)));
+        vec3 p = rootW + outw * (L * (0.2 + 0.4 * aRand.y) * (1.0 - (1.0 - u) * (1.0 - u)));
         p.y -= L * 0.8 * u * sqrt(u);
         p += aFlow.xyz * (3.5 * L * u * u);
         vec3 w1 = normalize(cross(outw, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0));
@@ -279,10 +281,11 @@ function siphMaterials(us) {
     fragSurface: /* glsl */ `
       albedo = vec3(0.82, 0.86, 0.95);
       transCol = vec3(1.0);
-      float across = 1.0 - pow(abs(vUv.x * 2.0 - 1.0), 3.0);
-      alpha = 0.6 * mix(0.3, 1.0, sqrt(vThin)) * across * (1.0 - 0.5 * smoothstep(0.5, 1.0, vUv.y));
+      // Clamped: multisampling can sample a little past the strip's edge.
+      float across = 1.0 - pow(min(abs(vUv.x * 2.0 - 1.0), 1.0), 3.0);
+      alpha = 0.6 * mix(0.3, 1.0, sqrt(clamp(vThin, 0.0, 1.0))) * across * (1.0 - 0.5 * smoothstep(0.5, 1.0, vUv.y));
       trans = 0.7;
-      lit = alpha * 0.5;
+      lit = alpha * 0.4;
     `,
   });
   return M;
@@ -911,14 +914,14 @@ function atollaMaterials(ua) {
       float nv = max(dot(N, V), 0.0);
       // Deep red pigment, darkest where the stomach lies under the disc.
       float mott = vnoise(vec2(th * 9.0, a * 14.0) + uSeed);
-      vec3 red = vec3(0.6, 0.03, 0.04), dark = vec3(0.2, 0.006, 0.016);
+      vec3 red = vec3(0.34, 0.006, 0.01), dark = vec3(0.1, 0.002, 0.005);
       albedo = mix(red, dark, 0.4 * mott);
       albedo = mix(albedo, dark, 0.75 * (1.0 - smoothstep(0.1, 0.38, a)));
       albedo *= 1.0 - 0.45 * exp(-pow((a - 0.545) / 0.03, 2.0));
       float thin = smoothstep(0.78, 1.0, a);
-      transCol = vec3(0.85, 0.06, 0.05);
+      transCol = vec3(0.6, 0.012, 0.012);
       trans = 0.12 + 0.6 * thin;
-      spec = 0.3; gloss = 55.0;
+      spec = 0.12; gloss = 55.0;
       if (uAlarm >= 0.0) {
         // The alarm: two arms of blue light sweep round the crown and margin, each a sharp
         // front with a fading wake.
@@ -926,7 +929,7 @@ function atollaMaterials(ua) {
         float f = fract((7.0 * uAlarm - 2.4 * a - th) / 3.14159265);
         float ring = smoothstep(0.5, 0.6, a) * (top ? 1.0 : 0.45);
         float grain = 0.5 + 0.5 * vnoise(vec2(th * 40.0, a * 30.0) + uSeed);
-        emissive = vec3(0.07, 0.42, 1.0) * (3.4 * env * exp(-f * 4.5) * ring * grain);
+        emissive = vec3(0.07, 0.42, 1.0) * (3.6 * env * exp(-f * 9.0) * ring * grain);
       }
     `,
   });
@@ -972,12 +975,12 @@ function atollaMaterials(ua) {
     vertexPost: 'vSide = normalize((normalMatrix * sideV) * mat3(viewMatrix));',
     fragPars: 'varying vec3 vSide; varying float vThin; varying float vC;',
     fragSurface: /* glsl */ `
-      float x = vUv.x * 2.0 - 1.0;
-      N = normalize(normalize(vNrm) * sqrt(max(1.0 - x * x, 0.0)) + normalize(vSide) * x);
-      albedo = vec3(0.55, 0.03, 0.04);
-      transCol = vec3(0.85, 0.06, 0.05);
-      alpha = 0.95 * (1.0 - pow(abs(x), 4.0)) * mix(0.45, 1.0, vThin);
-      trans = 0.3; spec = 0.2; gloss = 40.0;
+      float x = clamp(vUv.x * 2.0 - 1.0, -1.0, 1.0);
+      N = normalize(normalize(vNrm) * sqrt(1.0 - x * x) + normalize(vSide) * x);
+      albedo = vec3(0.3, 0.006, 0.01);
+      transCol = vec3(0.6, 0.012, 0.012);
+      alpha = 0.95 * (1.0 - x * x * x * x) * mix(0.45, 1.0, clamp(vThin, 0.0, 1.0));
+      trans = 0.3; spec = 0.08; gloss = 40.0;
       lit = alpha;
     `,
   });

@@ -37,7 +37,7 @@ void main(){
   vec3 acc = vec3(0.0);
   float sunPhase = 0.22 + 1.9 * pow(max(dot(dir, uSunDir), 0.0), 3.0);
   for (int i = 0; i < 16; i++){
-    if (float(i) >= uSteps) break;
+    if (float(i) >= uSteps || uShaft <= 0.001) break;
     float s = (float(i) + jitter) * ds;
     vec3 wp = uCamPos + dir * s;
     vec3 T = exp(-uC * s);
@@ -49,10 +49,43 @@ void main(){
       vec3 E = uAmb * exp(-uKd * clamp(uCamPos.y - wp.y, -40.0, 200.0));
       acc += T * E * (pat * sunPhase * uShaft * ds * 0.085);
     }
-    if (uLampPos.w > 0.001){
-      vec3 L;
-      vec3 lamp = lampAt(wp, L);
-      acc += T * lamp * (ds * uBeam);
+  }
+  // The lamp beam is thin, so it is marched only where this view ray is inside its cone.
+  // That keeps the samples where the light is and the beam smooth instead of grainy.
+  if (uLampPos.w > 0.001){
+    vec3 co = uCamPos - uLampPos.xyz;
+    vec3 v = uLampDir.xyz;
+    float c2 = uLampDir.w * uLampDir.w;
+    float dv = dot(dir, v), cv = dot(co, v);
+    float A = dv * dv - c2;
+    float B = 2.0 * (dv * cv - dot(dir, co) * c2);
+    float C = cv * cv - dot(co, co) * c2;
+    float disc = B * B - 4.0 * A * C;
+    bool inside0 = cv > 0.0 && C > 0.0;
+    float ta = inside0 ? 0.0 : -1.0, tb = maxD;
+    if (disc > 0.0 && abs(A) > 1e-6){
+      float sq = sqrt(disc);
+      float r1 = (-B - sq) / (2.0 * A), r2 = (-B + sq) / (2.0 * A);
+      float lo = min(r1, r2), hi = max(r1, r2);
+      bool vlo = lo > 0.0 && (cv + lo * dv) > 0.0;
+      bool vhi = hi > 0.0 && (cv + hi * dv) > 0.0;
+      if (inside0){ if (vlo) tb = lo; else if (vhi) tb = hi; }
+      else if (vlo){ ta = lo; if (vhi) tb = hi; }
+      else if (vhi){ ta = hi; }
+    }
+    tb = min(min(tb, maxD), ta + 32.0);
+    if (ta >= 0.0 && tb > ta){
+      // Samples crowd toward the near end, where the beam is brightest.
+      float span = tb - ta;
+      vec3 beam = vec3(0.0);
+      for (int i = 0; i < 8; i++){
+        float u = (float(i) + jitter) / 8.0;
+        float s = ta + span * u * u;
+        vec3 wp = uCamPos + dir * s;
+        vec3 L;
+        beam += exp(-uC * s) * lampAt(wp, L) * (2.0 * u);
+      }
+      acc += beam * (span / 8.0 * uBeam * (1.0 + 6.0 * uSilt));
     }
   }
   gl_FragColor = vec4(acc, 1.0);
@@ -134,7 +167,7 @@ export class Renderer {
     const mk = (frag, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, ...extra });
     this.volMat = mk(VOL_FRAG, {
       ...U, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
-      uShaft: { value: 0 }, uBeam: { value: 0.03 }, uSteps: { value: 12 },
+      uShaft: { value: 0 }, uBeam: { value: 0.003 }, uSteps: { value: 12 },
     });
     this.preMat = mk(BLOOM_PRE, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 1.15 } });
     this.downMat = mk(BLOOM_DOWN, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() } });
@@ -149,6 +182,7 @@ export class Renderer {
     this.q = { ...QUALITY.high };
     this.dynScale = 1; // governor-controlled multiplier on top of the quality scale
     this.fade = 1;
+    this.exposure = 1;
     this.shaft = 0;
     this._frameTimes = new Float32Array(90);
     this._ftI = 0; this._ftN = 0;
@@ -250,6 +284,7 @@ export class Renderer {
     f.uVolTexel.value.set(1 / this.rtVol.width, 1 / this.rtVol.height);
     f.tBloom.value = bloomOn ? this.rtB[0].texture : this.black;
     f.uFade.value = this.fade;
+    f.uExposure.value = this.exposure;
     f.uGrainT.value = (realTime * 60) % 64;
     this._pass(this.finalMat, null);
   }

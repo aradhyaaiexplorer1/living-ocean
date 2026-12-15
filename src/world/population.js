@@ -37,7 +37,6 @@ export function populateShallows(app) {
   }, 14));
 }
 
-const TMP = (p) => new URL(p, import.meta.url).href; // TEMP until all modules exist
 
 /** Everything below the sunlit layer. Loaded after the first scene is on screen. */
 export async function populateDeep(app) {
@@ -49,7 +48,7 @@ export async function populateDeep(app) {
   const load = async (name, fn) => { try { await fn(); } catch (e) { failed.push(name); console.error(`[ocean] could not load ${name}`, e); } };
 
   await load('octopus', async () => {
-    const { Octopus, Crab } = await import(/* @vite-ignore */ TMP('../animals/octopus.js'));
+    const { Octopus, Crab } = await import('../animals/octopus.js');
     const dens = [[-26, 8], [14, -22]];
     dens.forEach((d, i) => add(new Octopus(`octopus-${i}`, 301 + i, [d[0], floorY(d[0], d[1]), d[1]])));
     const rand = mulberry32(77);
@@ -68,7 +67,7 @@ export async function populateDeep(app) {
   };
   addGroup(new Shoal('lanternfish-a', SPECIES.lanternfish, {
     count: 240, shape: 'lantern', look: 'lanternfish', size: [0.05, 0.09],
-    region: { c: [1108, -620, 40], r: 34, yMin: -640, yMax: -590 }, dvm: dvm(590, 640), speed: { cruise: 0.32, max: 1.6, min: 0.08 }, sep: 0.3, tether: 9, flee: 2.5, behaviour: 'school', pickRange: 26,
+    region: { c: [1109, -640, 36], r: 15, yMin: -648, yMax: -632 }, dvm: dvm(632, 648), speed: { cruise: 0.32, max: 1.6, min: 0.08 }, sep: 0.3, tether: 9, flee: 2.5, behaviour: 'school', pickRange: 26,
   }, 21));
   addGroup(new Shoal('lanternfish-b', SPECIES.lanternfish, {
     count: 180, shape: 'lantern', look: 'lanternfish', size: [0.05, 0.09],
@@ -79,13 +78,13 @@ export async function populateDeep(app) {
     region: { c: [1112, -651, 30], r: 7, yMin: -655, yMax: -648 }, speed: { cruise: 0.03, max: 0.25, min: 0.005 }, sep: 0.2, tether: 6, flee: 0.5, behaviour: 'swarm', pickRange: 8,
   }, 31));
   await load('barreleye', async () => {
-    const { Barreleye } = await import(/* @vite-ignore */ TMP('../animals/barreleye.js'));
+    const { Barreleye } = await import('../animals/barreleye.js');
     [[1111.5, -652.4, 30.5], [1114, -653.5, 27], [1108, -651, 33.5]].forEach((p, i) => add(new Barreleye(`barreleye-${i}`, 501 + i, p)));
   });
 
   // Midnight: long stretches of nothing, then something.
   await load('midnight animals', async () => {
-    const { Siphonophore, Atolla } = await import(/* @vite-ignore */ TMP('../animals/deep.js'));
+    const { Siphonophore, Atolla } = await import('../animals/deep.js');
     add(new Siphonophore('siphonophore-0', 601, [1972, -1260.5, -16], { length: 28 }));
     add(new Siphonophore('siphonophore-1', 602, [2330, -1540, 210], { length: 22 }));
     [[1964, -1263.4, -11.5], [1950, -1258, 6], [2010, -1300, -40], [2120, -1420, 60], [2400, -1900, -120], [1880, -1180, 90]]
@@ -94,7 +93,7 @@ export async function populateDeep(app) {
 
   // Abyss: the whale fall and the slow life of the plain.
   await load('whale fall', async () => {
-    const { WhaleFall, SeaCucumber } = await import(/* @vite-ignore */ TMP('./whalefall.js'));
+    const { WhaleFall, SeaCucumber } = await import('./whalefall.js');
     app.whaleFall = new WhaleFall(app.scene);
     const before = A.list.length;
     app.whaleFall.spawnAnimals(A);
@@ -117,7 +116,7 @@ export async function populateDeep(app) {
   }, 51));
   addGroup(new Shoal('amphipod-lip', SPECIES.amphipod, {
     count: 90, shape: 'amphipod', look: 'amphipod', size: [0.02, 0.05],
-    region: { c: [5358, -6004, 10], r: 12 }, floor: [0.04, 0.9], speed: { cruise: 0.1, max: 0.5, min: 0.01 }, sep: 0.12, tether: 9, flee: 0.8, behaviour: 'swarm', pickRange: 10,
+    region: { c: [5377, -5990.6, 10], r: 6 }, floor: [0.04, 0.9], speed: { cruise: 0.1, max: 0.5, min: 0.01 }, sep: 0.12, tether: 9, flee: 0.8, behaviour: 'swarm', pickRange: 10,
   }, 61));
   addGroup(new Shoal('amphipod-deep', SPECIES.amphipod, {
     count: 170, shape: 'amphipod', look: 'amphipod', size: [0.02, 0.05],

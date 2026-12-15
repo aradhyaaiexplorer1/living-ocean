@@ -59,7 +59,7 @@ void main(){
   float fwdScatter = 0.55 + 2.2 * pow(max(dot(-V, uSunDir), 0.0), 3.0) * uDirect;
   vec3 L;
   vec3 lamp = lampAt(wp, L);
-  vec3 col = uTint * (E * fwdScatter * 1.5 + lamp * 0.85 + selfGlowAt(vRel) * 2.0);
+  vec3 col = uTint * (E * fwdScatter * 1.5 + lamp * 2.4 + selfGlowAt(vRel) * 2.0);
   col = applyMedium(col, vRel);
   gl_FragColor = vec4(col, disc * vAlpha * uOpacity);
 }`;
@@ -129,12 +129,15 @@ export class Particles {
   constructor(scene) {
     this.near = makeLayer(3200, 14, 101);
     this.far = makeLayer(4200, 56, 202);
-    scene.add(this.near.points, this.far.points);
+    // A middle distance, where a lamp beam is widest: this is what shows as falling snow.
+    this.mid = makeLayer(5200, 30, 303);
+    scene.add(this.near.points, this.mid.points, this.far.points);
+    this.mid.mat.uniforms.uSize.value = 0.0075;
     this.near.mat.uniforms.uSize.value = 0.0028;
     this.far.mat.uniforms.uSize.value = 0.011;
     this.sink = 0.012;
     this.densityScale = 1;
-    this._dens = { near: 0.6, far: 0.6, size: 1, wobble: 0.03, tint: new THREE.Vector3(1, 1, 1) };
+    this._dens = { near: 0.6, mid: 0.3, far: 0.6, size: 1, wobble: 0.03, tint: new THREE.Vector3(1, 1, 1) };
 
     // Flashes.
     const geo = new THREE.BufferGeometry();
@@ -184,18 +187,20 @@ export class Particles {
     const silt = w.silt;
     const target = {
       near: 0.34 + 0.36 * sunlit * w.coastal + 0.18 * snow + 0.5 * silt,
+      mid: 0.22 + 0.5 * smoothstep(150, 900, depth) + 0.28 * snow + 0.3 * silt,
       far: 0.3 + 0.3 * sunlit + 0.5 * snow + 0.4 * silt,
       size: 1 + 0.9 * snow - 0.2 * silt,
       wobble: 0.02 + 0.03 * sunlit,
     };
     const d = this._dens;
     d.near = damp(d.near, target.near, 1.5, realDt);
+    d.mid = damp(d.mid, target.mid, 1.5, realDt);
     d.far = damp(d.far, target.far, 1.5, realDt);
     d.size = damp(d.size, target.size, 1.5, realDt);
     d.wobble = damp(d.wobble, target.wobble, 1.5, realDt);
     // Marine snow sinks; faster flakes in the far layer read as depth.
     const px = viewportH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-    for (const [L, dens, sinkMul] of [[this.near, d.near, 0.6], [this.far, d.far, 1.6]]) {
+    for (const [L, dens, sinkMul] of [[this.near, d.near, 0.6], [this.mid, d.mid, 1.0], [this.far, d.far, 1.6]]) {
       L.drift.y -= this.sink * (0.4 + 1.2 * snow + 0.3 * silt) * sinkMul * simDt;
       const u = L.mat.uniforms;
       const b = L.box;
@@ -208,6 +213,7 @@ export class Particles {
       u.uTint.value.set(1, 1 - 0.06 * silt, 1 - 0.14 * silt);
     }
     this.near.mat.uniforms.uSize.value = 0.0028 * d.size;
+    this.mid.mat.uniforms.uSize.value = 0.0075 * d.size;
     this.far.mat.uniforms.uSize.value = 0.011 * d.size;
 
     // Keep the flash anchor near the visitor for precision; re-base rarely.

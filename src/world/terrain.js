@@ -3,11 +3,12 @@
 
 import * as THREE from 'three';
 import { oceanMaterial } from '../core/shading.js';
-import { floorY, rockCover } from './geography.js';
+import { floorRaw, rockCover, GROUND_CELL } from './geography.js';
 
 const CS = 96; // chunk size, metres
 const N = 32; // cells per side
-const CELL = CS / N;
+const CELL = CS / N; // must equal GROUND_CELL: floorY() reproduces this mesh
+if (CELL !== GROUND_CELL) throw new Error('terrain grid and ground grid differ');
 const RADIUS = 2; // chunks kept around the centre (5 x 5)
 
 const TERRAIN_FRAG_PARS = /* glsl */ `
@@ -56,12 +57,14 @@ float fract_ = joint * (1.0 - shelf) * rock;
 float hRock = lump * 0.9 + fine * 0.2 * nearFade - fract_ * 0.3 + n3(q, 0.25) * 1.4;
 
 // Sediment: current ripples whose crests wander; sharper on the abyssal plain.
-float warp = (m1 - 0.5) * 9.0 + (n3(q, 0.5) - 0.5) * 3.0;
-float rp = q.x * 6.2831853 * 3.0 + warp;
-float crest = 1.0 - abs(sin(rp * 0.5));
+float warp = (m1 - 0.5) * 9.0 + (n3(q, 0.5) - 0.5) * 3.0 + (n3(q * vec3(0.4, 1.0, 1.9), 1.0) - 0.5) * 2.4;
+float rp = q.x * 6.2831853 * 2.6 + warp;
+// Rounded crests: a low lamp then shades each ripple softly instead of ruling hard lines.
+float crest = 0.5 + 0.5 * sin(rp);
+crest = mix(crest, crest * crest, 0.3);
 float rippleAA = 1.0 - smoothstep(0.7, 2.2, fwidth(rp));
-float ripple = crest * crest * (0.4 + 0.6 * m2) * rippleAA * (1.0 - trench * 0.7);
-float hSed = ripple * mix(0.05, 0.03, shelf) + fine * 0.006 * nearFade;
+float ripple = crest * (0.35 + 0.65 * m2) * rippleAA * (1.0 - trench * 0.7);
+float hSed = ripple * mix(0.024, 0.02, shelf) + fine * 0.006 * nearFade;
 
 float h = mix(hSed, hRock, rock);
 N = bumpN(N, vRel, h, 1.0);
@@ -182,7 +185,7 @@ export class Terrain {
     const x0 = job.cx * CS - CELL, z0 = job.cz * CS - CELL;
     while (job.row < W) {
       const j = job.row;
-      for (let i = 0; i < W; i++) H[j * W + i] = floorY(x0 + i * CELL, z0 + j * CELL);
+      for (let i = 0; i < W; i++) H[j * W + i] = floorRaw(x0 + i * CELL, z0 + j * CELL);
       job.row++;
       if ((job.row & 3) === 0 && performance.now() - start > budgetMs) return job.row >= W;
     }

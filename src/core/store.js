@@ -62,8 +62,10 @@ export function loadSave() {
     if (!d.cam || !Array.isArray(d.cam.pos) || d.cam.pos.length !== 3 || !d.cam.pos.every(isNum) || !isNum(d.cam.yaw) || !isNum(d.cam.pitch)) throw new Error('camera');
     if (!d.clock || !isNum(d.clock.time)) throw new Error('clock');
     if (d.cam.pos[1] > 0 || d.cam.pos[1] < -11050) throw new Error('camera depth');
+    if (d.clock.time < 0) throw new Error('clock');
+    d.cam.pitch = Math.min(1.5, Math.max(-1.5, d.cam.pitch));
     d.settings = mergeSettings(d.settings);
-    d.bookmarks = Array.isArray(d.bookmarks) ? d.bookmarks.filter((b) => b && typeof b.id === 'string').slice(0, 60) : [];
+    d.bookmarks = Array.isArray(d.bookmarks) ? d.bookmarks.filter((b) => b && typeof b.id === 'string' && typeof b.species === 'string' && typeof b.name === 'string').slice(0, 60).map((b) => ({ id: b.id, species: b.species, name: b.name.slice(0, 60) })) : [];
     d.animals = d.animals && typeof d.animals === 'object' ? d.animals : {};
     return { save: d, problem: null };
   } catch (e) {

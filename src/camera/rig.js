@@ -110,7 +110,9 @@ export class CameraRig {
     if (instant || dist < 0.5) {
       this.pos.copy(to); this.vel.set(0, 0, 0);
       if (yaw != null) { this.yaw = yaw; this.pitch = pitch; }
+      // Arriving at once also ends any journey that was under way.
       this.journey = null;
+      if (this.mode === 'journey') this.mode = 'free';
       return;
     }
     // Keep the path clear of the seabed: sample it and lift it where needed.
@@ -137,6 +139,7 @@ export class CameraRig {
 
   _journey(dt) {
     const j = this.journey;
+    if (!j) { this.mode = 'free'; return; }
     const inp = this.input;
     if (inp.lookDX || inp.lookDY) {
       const k = 0.0034 * this.settings.sensitivity;
@@ -205,7 +208,7 @@ export class CameraRig {
     this.zoomMax = Math.max(18, r * 30);
     if (kind === 'observe') {
       // A gentle change of angle toward the quietest background.
-      o.dist = sameTarget ? clamp(o.dist, r * 3, r * 9) : clamp(r * 5.2, 0.7, 14);
+      o.dist = sameTarget ? clamp(o.dist, r * 3, r * 9) : clamp(r * 5.2, 0.38, 14);
       o.az = this._quietAzimuth(animal, curAz, o.dist);
       o.el = clamp(curEl * 0.4 - 0.08, -0.5, 0.5);
       o.azOff = 0;
@@ -220,7 +223,7 @@ export class CameraRig {
       o.az = animal.heading() + Math.PI;
       o.el = 0.24;
     } else if (kind === 'anatomy') {
-      o.dist = clamp(r * 3.1, 0.2, 8);
+      o.dist = clamp(r * 2.5, 0.16, 8);
       o.az = sameTarget ? curAz : this._quietAzimuth(animal, curAz, o.dist);
       o.el = clamp(curEl, -0.3, 0.45);
       o.azOff = 0;
@@ -295,8 +298,9 @@ export class CameraRig {
     }
     a.focusPoint(this.focusWorld);
     if (this.mode === 'anatomy' && this.focusLocal.lengthSq() > 0) {
-      v3.copy(this.focusLocal).applyQuaternion(a.quat).multiplyScalar(a.scale ?? 1);
-      this.focusWorld.add(v3);
+      // Structure positions are given from the body's own origin.
+      v3.copy(this.focusLocal).multiplyScalar(a.scale ?? 1).applyQuaternion(a.quat);
+      this.focusWorld.copy(a.object.position).add(v3);
     }
     const az = o.az + o.azOff;
     const ce = Math.cos(o.el);
