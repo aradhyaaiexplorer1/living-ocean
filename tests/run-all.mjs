@@ -458,7 +458,7 @@ async function hunt(page, id, force = null) {
       if (!a) return null;
       const acts = a.actions(w), has = (x) => acts.some((y) => y.id === x && !y.disabled);
       const r = { mode: a.mode, said: a.doing(), hunt: has('hunt'), pounce: has('pounce'), preyD: a.preyD, caught: !!a.caught, odds: a.odds, keys: [], choice: null, crab: a.prey ? { id: a.prey.id, state: a.prey.state, said: a.prey.doing(), wary: a.prey.wary } : null };
-      if (a.targetChoice) { r.prompt = a.targetChoice.prompt; r.choice = [...document.querySelectorAll('#targets .target')].map((m) => { const b = m.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, e = document.elementFromPoint(x, y); return [x, y, e === m, m.classList.contains('edge')]; }); }
+      if (a.targetChoice) { r.prompt = a.targetChoice.prompt; r.choice = [...document.querySelectorAll('#targets .target')].map((m) => { const b = m.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, e = document.elementFromPoint(x, y); return [x, y, e === m, m.classList.contains('edge'), `${m._animal?.id}:${m._animal?.state}`, e ? `${e.tagName}#${e.id}.${e.className}` : 'nothing']; }); }
       if (a.mode === 'stalk' && a.prey) { const dx = a.prey.pos.x - a.pos.x, dz = a.prey.pos.z - a.pos.z, d = Math.hypot(dx, dz) || 1, yaw = o.rig.yaw; const f = (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / d, rt = (Math.cos(yaw) * dx - Math.sin(yaw) * dz) / d; if (f > 0.35) r.keys.push('w'); if (f < -0.35) r.keys.push('s'); if (rt > 0.35) r.keys.push('d'); if (rt < -0.35) r.keys.push('a'); }
       return r;
     });
@@ -485,7 +485,7 @@ async function hunt(page, id, force = null) {
         // Prefer a crab in plain view; after a good look round, take a ring held at the screen edge.
         const c = st.choice.find((q) => q[2] && !q[3]) || ((out.turns || 0) >= 6 ? st.choice.find((q) => q[2]) : null);
         if (c) { await page.mouse.click(c[0], c[1]); out.clicks = (out.clicks || 0) + 1; if (c[3]) out.edgeRing = true; }
-        else { out.turns = (out.turns || 0) + 1; await page.mouse.move(250, 150); await page.mouse.down(); await page.mouse.move(370, 135, { steps: 5 }); await page.mouse.up(); } // none in clear view: drag to look round, as a visitor would
+        else { out.turns = (out.turns || 0) + 1; if (out.turns === 9) { out.stuck = st.choice; await page.screenshot({ path: path.join(outDir, `hunt-stuck-${id}.png`) }); } await page.mouse.move(250, 150); await page.mouse.down(); await page.mouse.move(370, 135, { steps: 5 }); await page.mouse.up(); } // none in clear view: drag to look round, as a visitor would
       }
     }
     if (out.stage === 'approach') {

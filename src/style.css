@@ -56,7 +56,16 @@ kbd { font: inherit; font-size: 11.5px; margin-left: 8px; padding: 1px 6px; bord
 .clock { font-variant-numeric: tabular-nums; font-size: 13px; }
 
 /* Animal panel */
-.panel { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(94vw, 720px); padding: 12px 16px 10px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 9px; align-items: center; }
+.panel { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: 18px; max-width: min(94vw, 720px); padding: 12px 16px 10px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 9px; align-items: center; }
+/* The panel is only its buttons: a drag or a click on its backing goes through to the water. */
+#ui > .panel { pointer-events: none; }
+#ui > .panel :is(button, a, input, label, .about) { pointer-events: auto; }
+/* In a small window the panel sits above the bottom-left buttons and takes less room. */
+@media (max-width: 1150px), (max-height: 600px) {
+  .panel { bottom: 60px; padding: 8px 12px 7px; gap: 6px; }
+  .panel .pill { padding: 5px 11px; }
+  .hint { top: 96px; }
+}
 .status { display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
 .mode { letter-spacing: 0.08em; text-transform: uppercase; font-size: 11.5px; color: var(--dim); }
 .doing::first-letter { text-transform: uppercase; }
@@ -125,7 +134,7 @@ select { font: inherit; color: var(--ink); background: rgba(10, 34, 44, 0.9); bo
 .tour { position: absolute; left: 50%; top: 68px; transform: translateX(-50%); width: min(92vw, 540px); padding: 12px 16px; border-radius: 14px; background: var(--glass-strong); border: 1px solid var(--line); text-align: center; }
 .tour p { margin: 0 0 8px; font-size: 15px; }
 .tour .row { justify-content: space-between; }
-.hint, .toast { position: absolute; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: var(--glass-strong); border: 1px solid var(--line); font-size: 13px; opacity: 0; transition: opacity 0.6s ease; pointer-events: none !important; max-width: 92vw; text-align: center; }
+.hint, .toast { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; padding: 8px 16px; border-radius: 999px; background: var(--glass-strong); border: 1px solid var(--line); font-size: 13px; opacity: 0; transition: opacity 0.6s ease; pointer-events: none !important; max-width: 92vw; text-align: center; }
 .hint { top: 64px; } .toast { top: 18px; }
 .hint.on, .toast.on { opacity: 1; }
 
