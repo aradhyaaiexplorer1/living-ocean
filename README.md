@@ -20,8 +20,18 @@ cd living-ocean
 npx serve play
 ```
 
-Then open the address it prints. (Opening `play/index.html` straight from the file system will not
+Then open the address it prints. With Python instead of Node, and nothing to install:
+
+```bash
+python3 -m http.server --directory play 4173
+```
+
+and open `http://localhost:4173`. (Opening `play/index.html` straight from the file system will not
 work: browsers block module scripts on `file://` pages.)
+
+Nothing has to be stored on your own computer to try it. The same built files are published as a
+hosted page, <https://claude.ai/artifact/99KBUziyNeDqb9CB23nA7q>, which is private to the project
+owner until they share it, and GitHub Pages can serve this folder directly (below).
 
 To work on the source:
 
@@ -117,7 +127,7 @@ npm test
 ```
 
 `npm test` drives the built page in headless Chromium through the real keys, mouse and buttons and
-checks 110-odd behaviours: both ways in from the first frame, every control, all five depths, each
+checks 111 behaviours: both ways in from the first frame, every control, all five depths, each
 featured encounter, the tour and its exit, saving and recovering. It needs Playwright
 (`npm i -D playwright && npx playwright install chromium`).
 

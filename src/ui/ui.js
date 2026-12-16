@@ -269,7 +269,7 @@ export class UI {
       const tkey = tc ? tc.prompt + tc.candidates.length : '';
       if (tkey !== this.cache.tc) {
         this.cache.tc = tkey;
-        this.hintEl.textContent = tc ? `${tc.prompt}: click one.` : a.controlHint();
+        this.hintEl.textContent = tc ? `${tc.prompt}: click a ring. A dashed ring at the edge marks one that is out of view.` : a.controlHint();
         this.targets.textContent = '';
         if (tc) for (const c of tc.candidates) {
           const m = h('button', { class: 'target', 'aria-label': `Choose ${c.species.name}`, onclick: () => { a.chooseTarget(c, app.world); this.onSelection(); } });
@@ -278,9 +278,18 @@ export class UI {
         }
       }
       for (const m of this.targets.children) {
+        // A candidate out of view keeps its ring, held at the edge of the screen on its side,
+        // so there is always something to click and a direction to turn.
         const s = app.project(m._animal.pos, tmp);
-        m.style.display = s ? '' : 'none';
-        if (s) m.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px)`;
+        let x, y;
+        if (s) { x = s.x; y = s.y; } else {
+          tmp.copy(m._animal.pos).applyMatrix4(app.camera.matrixWorldInverse);
+          const l = Math.hypot(tmp.x, tmp.y);
+          x = innerWidth / 2 + (l > 1e-4 ? tmp.x / l : 0) * 1e5; y = innerHeight / 2 - (l > 1e-4 ? tmp.y / l : -1) * 1e5;
+        }
+        const cx = Math.min(innerWidth - 30, Math.max(30, x)), cy = Math.min(innerHeight - 30, Math.max(96, y));
+        m.classList.toggle('edge', cx !== x || cy !== y);
+        m.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
       }
     }
     if (app.mode === 'anatomy' && this.demosEl) {

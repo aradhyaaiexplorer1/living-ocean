@@ -66,8 +66,8 @@ export async function populateDeep(app) {
     return { yMin: lerp(-dayBot, -150, night), yMax: lerp(-dayTop, -30, night) };
   };
   addGroup(new Shoal('lanternfish-a', SPECIES.lanternfish, {
-    count: 240, shape: 'lantern', look: 'lanternfish', size: [0.05, 0.09],
-    region: { c: [1109, -640, 36], r: 15, yMin: -648, yMax: -632 }, dvm: dvm(632, 648), speed: { cruise: 0.32, max: 1.6, min: 0.08 }, sep: 0.3, tether: 9, flee: 2.5, behaviour: 'school', pickRange: 26,
+    count: 240, shape: 'lantern', look: 'lanternfish', size: [0.06, 0.11],
+    region: { c: [1109, -645, 36], r: 11, yMin: -649, yMax: -641 }, dvm: dvm(641, 649), speed: { cruise: 0.32, max: 1.6, min: 0.08 }, sep: 0.3, tether: 9, flee: 2.5, behaviour: 'school', pickRange: 26,
   }, 21));
   addGroup(new Shoal('lanternfish-b', SPECIES.lanternfish, {
     count: 180, shape: 'lantern', look: 'lanternfish', size: [0.05, 0.09],

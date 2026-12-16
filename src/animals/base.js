@@ -148,7 +148,10 @@ export class AnimalManager {
       const z = -v.z;
       if (z < 0.03 || z > maxDist) return;
       const sx = width / 2 + (v.x / z) * focal, sy = height / 2 - (v.y / z) * focal;
-      const rpx = Math.max((radius / z) * focal, minPx);
+      // Anything drawn large enough to see can be picked: about a pixel across or more.
+      const seen = (radius / z) * focal;
+      if (seen < 0.5) return;
+      const rpx = Math.max(seen, minPx);
       const d = Math.hypot(sx - px, sy - py);
       if (d <= rpx) hits.push({ ref: getRef(), dist: z, off: d / rpx });
     };
@@ -158,13 +161,13 @@ export class AnimalManager {
         // Long animals expose several points along their body.
         let best = null;
         const before = hits.length;
-        a.hitPoints((p, r) => test(p, r, () => a, a.pickRange ?? 70));
+        a.hitPoints((p, r) => test(p, r, () => a, a.drawRange));
         if (hits.length > before) {
           for (let i = before; i < hits.length; i++) if (!best || hits[i].off < best.off) best = hits[i];
           hits.length = before;
           hits.push(best);
         }
-      } else test(a.pos, a.radius, () => a, a.pickRange ?? 70);
+      } else test(a.pos, a.radius, () => a, a.drawRange);
     }
     for (const g of this.groups) g.pick(test);
     // Rank by how well the pointer is centred, then by distance.

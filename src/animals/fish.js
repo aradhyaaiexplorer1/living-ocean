@@ -122,6 +122,16 @@ transformed.x += sin(ph) * amp;
 objectNormal = normalize(objectNormal + vec3(0.0, 0.0, 1.0) * (cos(ph) * amp * uWaveK * 0.8 * objectNormal.x));
 vFin = aFin;
 vTint = aAnim.zw;
+#ifdef USE_INSTANCING
+{
+  // A far fish is thinner than a pixel and would flicker out between them. Hold its width near a
+  // pixel and a half so a distant school still reads as bodies; close up this does nothing.
+  float sz = length(instanceMatrix[2].xyz);
+  float mpp = uPxAngle * length((modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz);
+  transformed.x *= clamp(1.6 * mpp / (0.14 * sz), 1.0, 3.5);
+  transformed.y *= clamp(1.6 * mpp / (0.24 * sz), 1.0, 2.5);
+}
+#endif
 `;
 const FISH_FRAG_PARS = /* glsl */ `
 uniform vec3 uBack; uniform vec3 uFlank; uniform vec3 uBelly; uniform vec3 uFinCol; uniform vec3 uGlowCol;
@@ -335,8 +345,8 @@ export class Shoal {
 
   pick(test) {
     if (!this.near || !this.mesh.visible) return;
-    const range = this.opts.pickRange ?? 45;
-    for (let i = 0; i < this.count; i++) test(this.pos[i], Math.max(this.size[i] * 0.5, 0.02), () => this.member(i), range);
+    // No range of its own: whatever is drawn at a visible size can be picked.
+    for (let i = 0; i < this.count; i++) test(this.pos[i], Math.max(this.size[i] * 0.5, 0.02), () => this.member(i), Infinity);
   }
 
   /** Index of the nearest member to a point within maxDist, or -1. `ok(i)` can veto candidates. */

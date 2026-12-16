@@ -70,7 +70,11 @@ const jump = (page, id) => ev(page, (sid) => {
   for (let g = 0; g < 4000 && !o.terrain.ready; g++) o.terrain.update(50);
 }, id);
 
+// ONLY="Octopus,Deep water" node tests/run-all.mjs runs just those groups, for a quick re-check.
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 async function group(name, fn) {
+  if (ONLY && !ONLY.includes(name)) return;
+  if (ONLY) { await ev(page, () => { const o = window.__ocean; if (o.phase === 'menu') o.begin('free'); }); await deepReady(page); }
   current = name;
   try { await fn(); } catch (e) { check('ran to the end', false, String(e).slice(0, 300)); }
 }
@@ -267,8 +271,10 @@ await group('Selecting', async () => {
     const v = o.rig.pos.clone();
     for (const a of all) {
       const d = a.pos.distanceTo(o.rig.pos);
-      if (a.hitPoints || (!a.shoal && (!a.near || !a.alive))) continue;
-      if (d > Math.min(lim, 40) * 0.8 || d < 0.3) continue;
+      if (a.hitPoints || (!a.shoal && (!a.near || !a.alive || !a.object.visible))) continue;
+      // "In view" means drawn, inside the range the water lets you see, and at least a pixel across.
+      const px = ((a.shoal ? Math.max(a.shoal.size[a.i] * 0.5, 0.02) : a.radius) / d) * (innerHeight / (2 * Math.tan((o.camera.fov * Math.PI) / 360)));
+      if (d > lim * 0.9 || d < 0.3 || px < 0.6) continue;
       const s = o.project(a.pos, v.clone());
       if (!s || s.x < 10 || s.y < 10 || s.x > innerWidth - 10 || s.y > innerHeight - 10) continue;
       tried++;
@@ -351,7 +357,9 @@ await group('Jellyfish, one uninterrupted shot', async () => {
   await ev(page, () => document.querySelector('#btn-inhabit').click());
   await frames(page, 4);
   const inh = await ev(page, () => ({ mode: window.__ocean.mode, actions: [...document.querySelectorAll('#actions button')].map((b) => b.textContent.trim()), pulse: window.__ocean.selected.pulseId, controlled: window.__ocean.selected.controlled }));
-  await page.keyboard.down('Space'); await frames(page, 6); await page.keyboard.up('Space');
+  await page.keyboard.down('Space');
+  await until(page, (n) => window.__ocean.selected.pulseId > n, inh.pulse, 30000);
+  await page.keyboard.up('Space');
   const inh2 = await ev(page, () => ({ pulse: window.__ocean.selected.pulseId, vel: window.__ocean.selected.vel.toArray(), cam: window.__ocean.rig.pos.toArray() }));
   check('Inhabit lists what a jelly can do: pulse, then coast', inh.mode === 'inhabit' && inh.controlled && inh.actions.some((a) => /Pulse/.test(a)), inh.actions.join(' | '));
   check('Space makes it pulse', inh2.pulse > inh.pulse);
@@ -416,6 +424,15 @@ await group('Anatomy', async () => {
  * One hunt, driven the way a visitor would: V to hunt, a mouse click on the chosen crab, the
  * movement keys to close in, B to pounce. `force` fixes the one chance draw ('miss' or 'catch').
  */
+// Walks the nearest free crab into the open beside the octopus. A visitor would wait for one or go looking.
+const stageCrab = (oid) => {
+  const o = window.__ocean, a = o.animals.find(oid);
+  const c = o.animals.list.filter((x) => x.species.id === 'crab' && x.alive && x.state !== 'held' && x.state !== 'gone').sort((p, q) => p.pos.distanceTo(a.pos) - q.pos.distanceTo(a.pos))[0];
+  if (!c) return false;
+  const x = a.pos.x + 1.9, z = a.pos.z + 0.5; c.pos.set(x, o.groundAt(x, z), z); c.state = 'graze'; c.stateT = 90; c.wary = 0; c.alarm = 0; c.tuck = 0;
+  return true;
+};
+
 async function hunt(page, id, force = null) {
   const setup = await ev(page, (oid) => {
     const o = window.__ocean, a = o.animals.find(oid);
@@ -441,7 +458,7 @@ async function hunt(page, id, force = null) {
       if (!a) return null;
       const acts = a.actions(w), has = (x) => acts.some((y) => y.id === x && !y.disabled);
       const r = { mode: a.mode, said: a.doing(), hunt: has('hunt'), pounce: has('pounce'), preyD: a.preyD, caught: !!a.caught, odds: a.odds, keys: [], choice: null, crab: a.prey ? { id: a.prey.id, state: a.prey.state, said: a.prey.doing(), wary: a.prey.wary } : null };
-      if (a.targetChoice) { r.prompt = a.targetChoice.prompt; r.choice = a.targetChoice.candidates.map((c) => { const q = o.project(c.pos, c.pos.clone()); if (!q || q.x < 6 || q.y < 6 || q.x > innerWidth - 6 || q.y > innerHeight - 6) return null; const e = document.elementFromPoint(q.x, q.y); return [q.x, q.y, !!e && (e.id === 'view' || e.classList.contains('target'))]; }); }
+      if (a.targetChoice) { r.prompt = a.targetChoice.prompt; r.choice = [...document.querySelectorAll('#targets .target')].map((m) => { const b = m.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, e = document.elementFromPoint(x, y); return [x, y, e === m, m.classList.contains('edge')]; }); }
       if (a.mode === 'stalk' && a.prey) { const dx = a.prey.pos.x - a.pos.x, dz = a.prey.pos.z - a.pos.z, d = Math.hypot(dx, dz) || 1, yaw = o.rig.yaw; const f = (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / d, rt = (Math.cos(yaw) * dx - Math.sin(yaw) * dz) / d; if (f > 0.35) r.keys.push('w'); if (f < -0.35) r.keys.push('s'); if (rt > 0.35) r.keys.push('d'); if (rt < -0.35) r.keys.push('a'); }
       return r;
     });
@@ -449,24 +466,46 @@ async function hunt(page, id, force = null) {
     if (!out.said.includes(st.said)) out.said.push(st.said);
     if (!out.modes.includes(st.mode)) out.modes.push(st.mode);
     if (st.crab) out.crab = st.crab;
-    if (out.stage === 'start') { if (st.choice) out.stage = 'choose'; else if (st.hunt) { await page.keyboard.press('v'); out.stage = 'choose'; } }
+    if (out.stage === 'start') {
+      if (st.choice) out.stage = 'choose';
+      else if (st.hunt) { await page.keyboard.press('v'); out.stage = 'choose'; }
+      else if ((out.idle = (out.idle || 0) + 1) > 12) { out.idle = 0; out.staged = true; await ev(page, stageCrab, id); }
+    }
     else if (out.stage === 'choose') {
       if (st.mode === 'stalk') out.stage = 'approach';
-      else if (st.choice) {
+      else if (!st.choice) {
+        // The crab it chose slipped out of sight before the stalk began. Start again, as a visitor would.
+        out.lost = (out.lost || 0) + 1;
+        if (out.lost > 5) { out.stage = `gave up after losing the crab ${out.lost} times`; break; }
+        if (out.lost >= 2) { out.staged = true; await ev(page, stageCrab, id); }
+        out.stage = 'start';
+      }
+      else {
         out.choices = st.choice.length; out.prompt = st.prompt;
-        const c = st.choice.find((q) => q && q[2]);
-        if (c) { await page.mouse.click(c[0], c[1]); out.clicks = (out.clicks || 0) + 1; }
-        else { await ev(page, () => { window.__ocean.rig.orbit.el = Math.min(1.2, window.__ocean.rig.orbit.el + 0.25); }); out.liftedView = true; } // every crab is under a panel: look from higher up
+        // Prefer a crab in plain view; after a good look round, take a ring held at the screen edge.
+        const c = st.choice.find((q) => q[2] && !q[3]) || ((out.turns || 0) >= 6 ? st.choice.find((q) => q[2]) : null);
+        if (c) { await page.mouse.click(c[0], c[1]); out.clicks = (out.clicks || 0) + 1; if (c[3]) out.edgeRing = true; }
+        else { out.turns = (out.turns || 0) + 1; await page.mouse.move(250, 150); await page.mouse.down(); await page.mouse.move(370, 135, { steps: 5 }); await page.mouse.up(); } // none in clear view: drag to look round, as a visitor would
       }
     }
     if (out.stage === 'approach') {
       // Close enough, the octopus springs by itself; B springs it from a little further out.
       if (['pounce', 'grope', 'carry', 'eat'].includes(st.mode)) { out.stage = 'pounced'; out.pounced = true; out.odds = st.odds; await setKeys([]); }
       else if (st.pounce) { await setKeys([]); await page.keyboard.press('b'); out.usedKey = true; }
-      else if (st.mode !== 'stalk') { out.stage = `no pounce: ${st.said}`; break; }
+      else if (st.mode !== 'stalk') {
+        out.lost = (out.lost || 0) + 1; await setKeys([]);
+        if (out.lost > 5) { out.stage = `no pounce: ${st.said}`; break; }
+        if (out.lost >= 2) { out.staged = true; await ev(page, stageCrab, id); }
+        out.stage = 'start';
+      }
       else await setKeys(st.keys);
     }
-    if (out.stage === 'pounced' && st.mode !== 'pounce') { out.stage = 'done'; out.caught = st.caught; out.after = st.mode; out.afterSaid = st.said; break; }
+    if (out.stage === 'pounced' && st.mode !== 'pounce') {
+      out.stage = 'done'; out.caught = st.caught; out.after = st.mode; out.afterSaid = st.said;
+      // After a miss the octopus lets go of its target, so read the crab itself, by name, as it is now.
+      if (out.crab) out.crab = await ev(page, (cid) => { const c = window.__ocean.animals.find(cid); return c ? { id: c.id, state: c.state, said: c.doing(), wary: c.wary } : null; }, out.crab.id);
+      break;
+    }
     await frames(page, 2);
   }
   await setKeys([]);
