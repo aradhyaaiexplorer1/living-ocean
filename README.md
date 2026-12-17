@@ -13,10 +13,6 @@ The built experience is in [`play/`](play/). It is a static site: any web server
 needs no build step and no network once loaded.
 
 ```bash
-cd living-ocean
-```
-
-```bash
 npx serve play
 ```
 
@@ -29,9 +25,8 @@ python3 -m http.server --directory play 4173
 and open `http://localhost:4173`. (Opening `play/index.html` straight from the file system will not
 work: browsers block module scripts on `file://` pages.)
 
-Nothing has to be stored on your own computer to try it. The same built files are published as a
-hosted page, <https://claude.ai/artifact/99KBUziyNeDqb9CB23nA7q>, which is private to the project
-owner until they share it, and GitHub Pages can serve this folder directly (below).
+Nothing has to be stored on your own computer to try it: the repository is set up to be hosted
+straight from GitHub (below).
 
 To work on the source:
 
@@ -54,9 +49,13 @@ graphics drivers. It was designed for a keyboard and a mouse or trackpad; there 
 
 ### Hosting it from GitHub
 
-`play/` is committed, so GitHub Pages can serve it with no build:
+**Vercel.** [`vercel.json`](vercel.json) holds the settings: on every push Vercel installs the
+dependencies, runs `npm run build` and serves the `play/` folder at the root of the site. Import the
+repository at vercel.com and accept the defaults; there is nothing else to configure.
+
+**GitHub Pages.** `play/` is also committed, so Pages can serve it with no build:
 repository **Settings → Pages → Build and deployment → Deploy from a branch**, choose the branch and
-the `/ (root)` folder, save. The ocean is then at `https://<user>.github.io/<repository>/living-ocean/play/`.
+the `/ (root)` folder, save. The ocean is then at `https://<user>.github.io/<repository>/play/`.
 
 ## Controls
 
