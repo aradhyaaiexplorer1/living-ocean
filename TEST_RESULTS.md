@@ -154,6 +154,19 @@ These were real defects in the build, found by the checks above and corrected be
    through.
 9. **A save with out-of-range values was accepted as written.** Values are now clamped on load.
 
+## The hosted site
+
+Checked 17 December 2026 at <https://living-ocean.vercel.app>, after the first deployment:
+
+- The page and all six asset files served there are byte-identical to the build in `play/`, the
+  one the 111 checks ran against.
+- Opened in Chromium (software rendering): the first scene drew, *Explore freely* started a dive,
+  every habitat module loaded from the host, and there were no page errors or failed requests.
+- Hashed asset files are served with a one-year immutable cache header; the page itself is
+  revalidated on every visit, so a new deployment shows up at once.
+
+This confirms the site is up and serves the tested files. It is still not a speed measurement.
+
 ## Not tested
 
 - **Frame rate, stalls and input latency on any real GPU.** This is the main gap.
@@ -165,8 +178,6 @@ These were real defects in the build, found by the checks above and corrected be
   were judged from still frames at about 5 frames a second, not from smooth motion.
 - **Firefox and Safari.** Only Chromium was run.
 - **Touch screens.** There are no touch controls.
-- **The hosted page inside claude.ai.** The page loads its files there, but the checking tool has
-  WebGL switched off, so the 3D view itself could not be confirmed in that frame.
 
 ## Known rough edges
 

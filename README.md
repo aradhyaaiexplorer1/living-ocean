@@ -1,5 +1,7 @@
 # A living ocean, on your own time
 
+**Live: <https://living-ocean.vercel.app>**
+
 A real-time 3D ocean to explore at your own pace, from a kelp forest at the surface to a trench floor
 about 11,000 m down. There is no score, no timer and nothing you have to do. Animals feed, rest and
 react to you whether or not you are watching, and you can follow any of them, take control of some,
@@ -25,8 +27,8 @@ python3 -m http.server --directory play 4173
 and open `http://localhost:4173`. (Opening `play/index.html` straight from the file system will not
 work: browsers block module scripts on `file://` pages.)
 
-Nothing has to be stored on your own computer to try it: the repository is set up to be hosted
-straight from GitHub (below).
+Nothing has to be stored on your own computer to try it: it is hosted at
+<https://living-ocean.vercel.app>, published from this repository on every push (below).
 
 To work on the source:
 
